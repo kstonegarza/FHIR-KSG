@@ -15,6 +15,7 @@
     .result-row { padding: 0.9rem 0; border-top: 1px solid #aeb8c2; }
     .result-date { display: block; margin-top: 0.2rem; font-size: 0.9rem; }
     .error { padding: 0.75rem; border-left: 0.25rem solid #8a1f1f; }
+    .penicillin-allergy { color: #a01818; font-weight: 700; }
     [hidden] { display: none !important; }
     @media (max-width: 30rem) {
       body { padding: 0.75rem; }
@@ -47,6 +48,14 @@
           <dt>Age</dt>
           <dd id="age"></dd>
         </dl>
+      </section>
+
+      <section aria-labelledby="allergies-heading">
+        <h2 id="allergies-heading">Allergies</h2>
+        <p id="allergies-loading" role="status">Loading allergies...</p>
+        <p id="allergies-error" class="error" role="alert" hidden></p>
+        <p id="no-allergies" role="status" hidden>No allergies are recorded for this patient.</p>
+        <ul id="allergies-list" hidden></ul>
       </section>
 
       <section aria-labelledby="results-heading">
@@ -88,9 +97,13 @@
       .then(function (client) {
         return client.patient.read().then(function (patient) {
           showPatient(patient);
-          return loadObservations(client, client.patient.id)
+          var patientId = client.patient.id;
+          loadObservations(client, patientId)
             .then(showObservations)
             .catch(showObservationError);
+          loadAllergies(client, patientId)
+            .then(showAllergies)
+            .catch(showAllergyError);
         });
       })
       .catch(function (error) {
@@ -170,10 +183,10 @@
         diastolic = selectLatest(observations, "8462-4");
       }
 
-      showQuantity("height-result", height && height.valueQuantity, height);
+      showQuantity("height-result", height && height.valueQuantity, height, 2);
       showBloodPressure(systolic, diastolic);
-      showQuantity("hdl-result", selectLatest(observations, "2085-9"));
-      showQuantity("ldl-result", selectLatest(observations, "13457-7"));
+      showQuantity("hdl-result", selectLatest(observations, "2085-9"), null, 2);
+      showQuantity("ldl-result", selectLatest(observations, "13457-7"), null, 2);
     }
 
     // Reads Observation.code and effectiveDateTime or issued to choose the newest matching result.
@@ -215,9 +228,9 @@
       return isNaN(timestamp) ? -Infinity : timestamp;
     }
 
-    // Reads valueQuantity.value and its unit (or code) for a result row.
+    // Reads valueQuantity.value and its unit (or code), optionally rounding values to the requested places.
     // The student should see the number and unit together, with its date when available.
-    function showQuantity(elementId, observationOrQuantity, sourceObservation) {
+    function showQuantity(elementId, observationOrQuantity, sourceObservation, decimalPlaces) {
       var quantity = observationOrQuantity && observationOrQuantity.valueQuantity
         ? observationOrQuantity.valueQuantity
         : observationOrQuantity;
@@ -225,10 +238,98 @@
         ? observationOrQuantity.observation
         : (sourceObservation || observationOrQuantity);
       var node = document.getElementById(elementId);
+      var value = quantity && quantity.value;
+      var displayValue = value === undefined || value === null
+        ? null
+        : (decimalPlaces === undefined ? String(value) : Number(value).toFixed(decimalPlaces));
       node.textContent = quantity && quantity.value !== undefined && quantity.value !== null
-        ? String(quantity.value) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : " (unit not recorded)")
+        ? displayValue + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : " (unit not recorded)")
         : "Not recorded";
       appendResultDate(node, observation && (observation.effectiveDateTime || observation.issued));
+    }
+
+    // Requests this patient's AllergyIntolerance resources and reads each returned search entry.
+    // The student should see the patient's allergy names, with penicillin-family matches highlighted.
+    function loadAllergies(client, patientId) {
+      if (!patientId) {
+        return Promise.reject(new Error("The signed-in patient id is missing."));
+      }
+      return client.request("AllergyIntolerance?patient=" + encodeURIComponent(patientId), { flat: true });
+    }
+
+    // Reads AllergyIntolerance.code.text and coding.display from the search results.
+    // The student should see every listed allergy or a clear empty state.
+    function showAllergies(response) {
+      var allergies = Array.isArray(response)
+        ? response
+        : (response && Array.isArray(response.entry) ? response.entry.map(function (entry) {
+          return entry.resource;
+        }) : []);
+      allergies = allergies.filter(function (resource) {
+        return resource && resource.resourceType === "AllergyIntolerance";
+      });
+
+      document.getElementById("allergies-loading").hidden = true;
+      if (!allergies.length) {
+        document.getElementById("no-allergies").hidden = false;
+        return;
+      }
+
+      var list = document.getElementById("allergies-list");
+      list.textContent = "";
+      allergies.forEach(function (allergy) {
+        var item = document.createElement("li");
+        var name = allergyName(allergy);
+        if (isPenicillinFamily(allergy)) {
+          var highlighted = document.createElement("strong");
+          highlighted.className = "penicillin-allergy";
+          highlighted.textContent = "Penicillin-family allergy: " + name;
+          item.appendChild(highlighted);
+        } else {
+          item.textContent = name;
+        }
+        list.appendChild(item);
+      });
+      list.hidden = false;
+    }
+
+    // Reads code.text first, then coding.display, to get a readable allergy name.
+    // The student should see that name in the allergy list instead of a raw code.
+    function allergyName(allergy) {
+      var code = allergy.code || {};
+      if (code.text && code.text.trim()) {
+        return code.text.trim();
+      }
+      var codings = Array.isArray(code.coding) ? code.coding : [];
+      for (var i = 0; i < codings.length; i += 1) {
+        if (codings[i].display && codings[i].display.trim()) {
+          return codings[i].display.trim();
+        }
+      }
+      return "Allergy name not recorded";
+    }
+
+    // Reads allergy code text and displays for penicillin names and common penicillin-family drugs.
+    // The student should see matching allergy entries bolded red with a visible family label.
+    function isPenicillinFamily(allergy) {
+      var code = allergy.code || {};
+      var labels = [code.text || ""];
+      var codings = Array.isArray(code.coding) ? code.coding : [];
+      codings.forEach(function (coding) {
+        labels.push(coding.display || "");
+      });
+      var penicillinTerms = /\b(penicillin|amoxicillin|ampicillin|piperacillin|oxacillin|cloxacillin|dicloxacillin|flucloxacillin|nafcillin|ticarcillin|carbenicillin|mezlocillin|azlocillin|temocillin)\b/i;
+      return labels.some(function (label) {
+        return penicillinTerms.test(label);
+      });
+    }
+
+    // Reads the allergy search failure and shows a plain-language message without hiding patient identity.
+    // The student should still see the identity and recent results while allergies remain unavailable.
+    function showAllergyError() {
+      document.getElementById("allergies-loading").hidden = true;
+      document.getElementById("allergies-error").hidden = false;
+      document.getElementById("allergies-error").textContent = "We couldn't load allergies. Patient identity and recent results are still shown; please try again later.";
     }
 
     // Reads the systolic and diastolic valueQuantity fields and their units and dates.
