@@ -304,12 +304,16 @@
               <span id="blood-pressure-result" class="result-value">No recent blood pressure in system.</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Systolic</span>
-              <span id="systolic-result" class="result-value">No recent systolic in system.</span>
+              <span class="result-label">Heart rate</span>
+              <span id="heart-rate-result" class="result-value">No recent heart rate in system.</span>
             </div>
             <div class="result-row">
-              <span class="result-label">Diastolic</span>
-              <span id="diastolic-result" class="result-value">No recent diastolic in system.</span>
+              <span class="result-label">BMI</span>
+              <span id="bmi-result" class="result-value">No recent BMI in system.</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">O2 saturation</span>
+              <span id="oxygen-saturation-result" class="result-value">No recent O2 saturation in system.</span>
             </div>
           </div>
         </section>
@@ -932,21 +936,26 @@
       var height = findLatestObservation(observations, ["8302-2"], ["body height", "height"]);
       var weight = findLatestObservation(observations, ["29463-7"], ["body weight", "weight"]);
       var bloodPressure = findLatestObservation(observations, ["85354-9", "55284-4"], ["blood pressure"]);
+      var heartRate = findLatestObservation(observations, ["8867-4"], ["heart rate", "pulse"]);
+      var bmi = findLatestObservation(observations, ["39156-5"], ["body mass index", "bmi"]);
+      var oxygenSaturation = findLatestObservation(
+        observations,
+        ["2708-6", "59408-5"],
+        ["oxygen saturation", "o2 saturation", "spo2"]
+      );
 
       var systolic = null;
       var diastolic = null;
-      var systolicObservation = null;
-      var diastolicObservation = null;
       if (bloodPressure) {
         systolic = observationComponent(bloodPressure, ["8480-6"], ["systolic"]);
         diastolic = observationComponent(bloodPressure, ["8462-4"], ["diastolic"]);
       }
       if (!systolic) {
-        systolicObservation = findLatestObservation(observations, ["8480-6"], ["systolic"]);
+        var systolicObservation = findLatestObservation(observations, ["8480-6"], ["systolic"]);
         systolic = systolicObservation ? formatObservationValue(systolicObservation) : null;
       }
       if (!diastolic) {
-        diastolicObservation = findLatestObservation(observations, ["8462-4"], ["diastolic"]);
+        var diastolicObservation = findLatestObservation(observations, ["8462-4"], ["diastolic"]);
         diastolic = diastolicObservation ? formatObservationValue(diastolicObservation) : null;
       }
 
@@ -957,20 +966,12 @@
         ? formatPressureValue(systolic) + "/" + formatPressureValue(diastolic) + " mmHg"
         : "No recent blood pressure in system.";
       setResultValue("blood-pressure-result", pressureText, "No recent blood pressure in system.", bloodPressure);
-      setResultValue(
-        "systolic-result",
-        systolic ? formatPressureValue(systolic) + " mmHg" : null,
-        "No recent systolic in system.",
-        systolicObservation || bloodPressure
-      );
-      setResultValue(
-        "diastolic-result",
-        diastolic ? formatPressureValue(diastolic) + " mmHg" : null,
-        "No recent diastolic in system.",
-        diastolicObservation || bloodPressure
-      );
+      setResultValue("heart-rate-result", formatWholeObservationValue(heartRate, "bpm"), "No recent heart rate in system.", heartRate);
+      setResultValue("bmi-result", formatObservationValue(bmi), "No recent BMI in system.", bmi);
+      setResultValue("oxygen-saturation-result", formatWholeObservationValue(oxygenSaturation, "%"), "No recent O2 saturation in system.", oxygenSaturation);
 
-      var resultCount = (height ? 1 : 0) + (weight ? 1 : 0) + (systolic && diastolic ? 1 : 0);
+      var resultCount = (height ? 1 : 0) + (weight ? 1 : 0) + (systolic && diastolic ? 1 : 0)
+        + (heartRate ? 1 : 0) + (bmi ? 1 : 0) + (oxygenSaturation ? 1 : 0);
       document.getElementById("results-count").textContent = resultCount + " recent";
     }
 
@@ -997,7 +998,19 @@
       if (!isFinite(numeric)) {
         return value;
       }
-      return numeric.toFixed(2).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+      return String(Math.round(numeric));
+    }
+
+    function formatWholeObservationValue(observation, fallbackUnit) {
+      if (!observation || !observation.valueQuantity || observation.valueQuantity.value === undefined) {
+        return null;
+      }
+      var numeric = Number(observation.valueQuantity.value);
+      if (!isFinite(numeric)) {
+        return null;
+      }
+      var unit = observation.valueQuantity.unit || fallbackUnit || "";
+      return String(Math.round(numeric)) + (unit ? " " + unit : "");
     }
 
     // Reads code.text first, then coding.display, to get a readable allergy name.
