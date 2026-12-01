@@ -77,9 +77,12 @@
         <li>Your allergy list</li>
         <li>Your medications</li>
         <li>Your diagnoses</li>
+        <li>Your immunizations and vital-sign observations</li>
       </ul>
       <h2>How your answers are saved and shared</h2>
       <p>Your answers are not sent automatically. If you choose Close and save, they stay in this browser session and are cleared when you sign out or close the tab. You can copy or print a summary to share with your care team.</p>
+      <h2>SMART Health Link</h2>
+      <p>If you choose to create a health link, Second Look encrypts a summary in this browser and uploads the encrypted file to a public demo service. Anyone with the link can view the health information. Use sample data only and share links privately.</p>
     </section>
     <p class="disclaimer">Second Look does not change your allergy record. Your care team can review your answers and decide what to do next.</p>
     <nav class="footer-links" aria-label="Helpful links">
@@ -172,7 +175,7 @@
 
       FHIR.oauth2.authorize({
         clientId: "my_web_app",
-        scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/MedicationRequest.read patient/Condition.read",
+        scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/MedicationRequest.read patient/Condition.read patient/Immunization.read patient/Observation.read",
         redirectUri: "index.html",
         iss: sandboxIss
       }).catch(function (error) {

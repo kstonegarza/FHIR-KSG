@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My record | Second Look</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -44,6 +45,10 @@
     .result-label { color: #526071; font-size: 12px; font-weight: 650; }
     .result-value { font-size: 12px; }
     .result-date { display: block; margin-top: 1px; color: #657384; font-size: 10px; }
+    .health-link-value { display: block; width: 100%; min-height: 72px; margin-top: 10px; padding: 8px; border: 1px solid #d2dce6; border-radius: 6px; font: 11px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+    .health-link-qr { width: fit-content; margin-top: 12px; padding: 8px; border: 1px solid #dce3e9; background: #fff; }
+    .health-link-qr img, .health-link-qr canvas { display: block; max-width: 100%; }
+    .health-link-action { margin-top: 10px; }
     .allergy-highlight { color: #b51f24; }
     .badge { padding: 1px 6px; border-radius: 10px; background: #fde9e9; color: #a51f24; font-size: 9px; font-weight: 600; }
     .penfast-prompt, .penfast-screen { margin-top: 14px; }
@@ -317,6 +322,17 @@
             </div>
           </div>
         </section>
+
+        <section class="card card-wide" aria-labelledby="health-link-heading">
+          <div class="card-heading">
+            <h2 id="health-link-heading">SMART Health Link</h2>
+          </div>
+          <p class="item-detail">Creates a link and QR code for an encrypted copy of your summary. The encrypted file is hosted by the public SMART Health Link demo service. Anyone with the link can view the health information, so share it privately. Use sample data only; do not use this demo with real patient information.</p>
+          <p class="health-link-action"><button id="create-health-link" class="button" type="button">Create health link</button></p>
+          <p id="health-link-status" class="item-detail" role="status" aria-live="polite" hidden></p>
+          <textarea id="health-link-value" class="health-link-value" aria-label="SMART Health Link to copy" readonly hidden></textarea>
+          <div id="health-link-qr" class="health-link-qr" role="img" aria-label="QR code for the SMART Health Link" hidden></div>
+        </section>
       </div>
     </section>
 
@@ -326,6 +342,7 @@
   <script>
     var currentPatientCanUsePenfast = false;
     var currentPatientId = "";
+    var currentFhirClient = null;
     var penfastResultStorageKey = "";
     var penicillinAllergyNames = [];
     var penfastSummaryText = "";
@@ -338,6 +355,7 @@
     // ready() finishes the redirect or restores a saved session, then reads the patient identity.
     FHIR.oauth2.ready()
       .then(function (client) {
+        currentFhirClient = client;
         return client.patient.read().then(function (patient) {
           var patientId = client.patient.id;
           showPatient(patient, patientId);
@@ -372,6 +390,7 @@
       sessionStorage.clear();
       location.href = "./";
     });
+    document.getElementById("create-health-link").addEventListener("click", createHealthLink);
 
     document.getElementById("penfast-start").addEventListener("click", function () {
       startPenfast(false);
@@ -1011,6 +1030,265 @@
       }
       var unit = observation.valueQuantity.unit || fallbackUnit || "";
       return String(Math.round(numeric)) + (unit ? " " + unit : "");
+    }
+
+    function createHealthLink() {
+      var button = document.getElementById("create-health-link");
+      var status = document.getElementById("health-link-status");
+      button.disabled = true;
+      status.hidden = false;
+      status.textContent = "Loading your data and preparing the encrypted summary...";
+
+      getHealthLinkData()
+        .then(function (data) {
+          var bundle = buildPatientSummaryBundle(data);
+          return encryptHealthLinkFile(bundle).then(function (encryptedFile) {
+            status.textContent = "Uploading the encrypted summary...";
+            return uploadHealthLinkFile(encryptedFile).then(function (link) {
+              if (showHealthLink(link)) {
+                status.textContent = "Health link created. Share it only with someone you trust.";
+              }
+            });
+          });
+        })
+        .catch(function (error) {
+          status.textContent = "We couldn't create the health link. " + (error.message || String(error));
+        })
+        .then(function () {
+          button.disabled = false;
+        });
+    }
+
+    function getHealthLinkData() {
+      if (!currentFhirClient || !currentPatientId) {
+        return Promise.reject(new Error("Please sign in again before creating a health link."));
+      }
+      return Promise.all([
+        currentFhirClient.patient.read(),
+        loadConditions(currentFhirClient, currentPatientId),
+        loadAllergies(currentFhirClient, currentPatientId),
+        loadMedications(currentFhirClient, currentPatientId),
+        loadImmunizations(currentFhirClient, currentPatientId),
+        loadResults(currentFhirClient, currentPatientId)
+      ]).then(function (resources) {
+        return {
+          patient: resources[0],
+          conditions: getResources(resources[1], "Condition"),
+          allergies: getResources(resources[2], "AllergyIntolerance"),
+          medications: getResources(resources[3], "MedicationRequest"),
+          immunizations: getResources(resources[4], "Immunization"),
+          observations: getResources(resources[5], "Observation")
+        };
+      });
+    }
+
+    function buildPatientSummaryBundle(data) {
+      var patientEntry = createDocumentEntry(data.patient);
+      var resourceGroups = [
+        { title: "Problems", code: "11450-4", resources: data.conditions },
+        { title: "Allergies and intolerances", code: "48765-2", resources: data.allergies },
+        { title: "Medications", code: "10160-0", resources: data.medications },
+        { title: "Immunizations", code: "11369-6", resources: data.immunizations },
+        { title: "Results", code: "30954-2", resources: data.observations }
+      ];
+      var references = {};
+      references[resourceReferenceKey(data.patient)] = patientEntry.fullUrl;
+      var documentEntries = [patientEntry];
+      resourceGroups.forEach(function (group) {
+        group.entries = group.resources.map(function (resource) {
+          var item = createDocumentEntry(resource);
+          var key = resourceReferenceKey(resource);
+          if (key) {
+            references[key] = item.fullUrl;
+          }
+          documentEntries.push(item);
+          return item;
+        });
+      });
+      documentEntries.forEach(function (item) {
+        rewriteDocumentReferences(item.resource, references);
+      });
+
+      var composition = {
+        resourceType: "Composition",
+        id: createUuid(),
+        status: "final",
+        type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] },
+        subject: { reference: patientEntry.fullUrl },
+        date: new Date().toISOString(),
+        author: [{ display: "Patient-generated summary" }],
+        title: "International Patient Summary",
+        section: resourceGroups.map(function (group) {
+          var section = {
+            title: group.title,
+            code: { coding: [{ system: "http://loinc.org", code: group.code, display: group.title }] }
+          };
+          if (group.entries.length) {
+            section.entry = group.entries.map(function (item) {
+              return { reference: item.fullUrl };
+            });
+          } else {
+            section.emptyReason = { text: "No information available" };
+          }
+          return section;
+        })
+      };
+      var compositionEntry = createDocumentEntry(composition);
+
+      return {
+        resourceType: "Bundle",
+        identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + createUuid() },
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: [compositionEntry].concat(documentEntries)
+      };
+    }
+
+    function createDocumentEntry(resource) {
+      var copy = JSON.parse(JSON.stringify(resource));
+      return { fullUrl: "urn:uuid:" + createUuid(), resource: copy };
+    }
+
+    function resourceReferenceKey(resource) {
+      return resource && resource.resourceType && resource.id
+        ? resource.resourceType + "/" + resource.id
+        : "";
+    }
+
+    function rewriteDocumentReferences(value, references) {
+      if (Array.isArray(value)) {
+        value.forEach(function (item) {
+          rewriteDocumentReferences(item, references);
+        });
+      } else if (value && typeof value === "object") {
+        if (typeof value.reference === "string") {
+          var path = value.reference.replace(/\/_history\/[^/]+$/, "");
+          var parts = path.split("/");
+          var key = parts.length > 1 ? parts[parts.length - 2] + "/" + parts[parts.length - 1] : "";
+          if (references[key]) {
+            value.reference = references[key];
+          }
+        }
+        Object.keys(value).forEach(function (key) {
+          rewriteDocumentReferences(value[key], references);
+        });
+      }
+    }
+
+    function encryptHealthLinkFile(bundle) {
+      if (!window.crypto || !window.crypto.subtle || !window.crypto.getRandomValues) {
+        return Promise.reject(new Error("Secure encryption is not available in this browser."));
+      }
+      var keyBytes = window.crypto.getRandomValues(new Uint8Array(32));
+      var iv = window.crypto.getRandomValues(new Uint8Array(12));
+      var protectedHeader = base64UrlEncode(JSON.stringify({
+        alg: "dir",
+        enc: "A256GCM",
+        cty: "application/fhir+json"
+      }));
+      return window.crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["encrypt"])
+        .then(function (key) {
+          return window.crypto.subtle.encrypt({
+            name: "AES-GCM",
+            iv: iv,
+            additionalData: new TextEncoder().encode(protectedHeader),
+            tagLength: 128
+          }, key, new TextEncoder().encode(JSON.stringify(bundle)));
+        })
+        .then(function (encrypted) {
+          var bytes = new Uint8Array(encrypted);
+          var tagStart = bytes.length - 16;
+          return {
+            file: protectedHeader + ".." + base64UrlEncode(iv) + "."
+              + base64UrlEncode(bytes.slice(0, tagStart)) + "." + base64UrlEncode(bytes.slice(tagStart)),
+            key: base64UrlEncode(keyBytes)
+          };
+        });
+    }
+
+    function uploadHealthLinkFile(encryptedFile) {
+      return fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      }).then(function (response) {
+        if (!response.ok) {
+          throw new Error("The demo service could not create a link (HTTP " + response.status + ").");
+        }
+        return response.json();
+      }).then(function (created) {
+        if (!created || !created.id || !created.managementToken) {
+          throw new Error("The demo service returned an invalid link response.");
+        }
+        return fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(created.id) + "/file", {
+          method: "POST",
+          headers: {
+            "content-type": "application/fhir+json",
+            authorization: "Bearer " + created.managementToken
+          },
+          body: encryptedFile.file
+        }).then(function (response) {
+          if (!response.ok) {
+            throw new Error("The demo service could not host the encrypted summary (HTTP " + response.status + ").");
+          }
+          var payload = {
+            url: "https://api.vaxx.link/api/shl/" + encodeURIComponent(created.id),
+            key: encryptedFile.key,
+            label: "International Patient Summary"
+          };
+          var shlink = "shlink:/" + base64UrlEncode(JSON.stringify(payload));
+          return "https://viewer.tcpdev.org/shlink.html#" + shlink;
+        });
+      });
+    }
+
+    function showHealthLink(viewerUrl) {
+      var link = document.getElementById("health-link-value");
+      var qr = document.getElementById("health-link-qr");
+      link.value = viewerUrl;
+      link.hidden = false;
+      qr.hidden = false;
+      qr.textContent = "";
+      if (typeof QRCode === "undefined") {
+        document.getElementById("health-link-status").textContent =
+          "Health link created. QR code is unavailable, but you can copy the link above.";
+        return false;
+      }
+      try {
+        new QRCode(qr, {
+          text: viewerUrl,
+          width: 240,
+          height: 240,
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      } catch (error) {
+        document.getElementById("health-link-status").textContent =
+          "Health link created. QR code could not be generated, but you can copy the link above.";
+        return false;
+      }
+      return true;
+    }
+
+    function base64UrlEncode(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      for (var i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    function createUuid() {
+      var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      var hex = [];
+      for (var i = 0; i < bytes.length; i += 1) {
+        hex.push((bytes[i] + 256).toString(16).slice(1));
+      }
+      return hex.slice(0, 4).join("") + "-" + hex.slice(4, 6).join("") + "-"
+        + hex.slice(6, 8).join("") + "-" + hex.slice(8, 10).join("") + "-"
+        + hex.slice(10).join("");
     }
 
     // Reads code.text first, then coding.display, to get a readable allergy name.

@@ -6,7 +6,7 @@ A patient-facing SMART on FHIR app for GitHub Pages. Patients sign in through th
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows patient details, allergies, active medications, and active diagnoses. |
+| `index.html` | App home and OAuth redirect target. Shows patient details and health record sections, and can create a SMART Health Link. |
 | `launch.html` | Patient sign-in page and patient selector. |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
@@ -40,4 +40,10 @@ These URLs assume a project site with the default domain. A repository named `<o
 
 ## Patient sign-in
 
-`launch.html` opens the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) patient selector. The app requests read access to Patient, AllergyIntolerance, MedicationRequest, and Condition resources. The sandbox sends the browser back to `index.html`, and `FHIR.oauth2.ready()` completes sign-in. [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+`launch.html` opens the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) patient selector. The app requests read access to Patient, AllergyIntolerance, MedicationRequest, Condition, Immunization, and Observation resources. The sandbox sends the browser back to `index.html`, and `FHIR.oauth2.ready()` completes sign-in. [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+
+## SMART Health Link
+
+After signing in, choose **Create health link** to build an encrypted FHIR document Bundle and a QR code. Encryption happens in the browser using the SMART Health Links JWE format. The encrypted file is uploaded to the public `api.vaxx.link` demo service, and the link opens in the SMART Health Link demo viewer. Anyone with the complete link can decrypt and view the summary. Share it privately and use sample data only; this demo service is not intended for real patient information.
+
+The health link includes the signed-in patient's demographics and the diagnoses, allergies, active medications, immunizations, and vital-sign observations returned by the sandbox. The [SMART Health Links specification](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) describes the interoperable link and encryption format.
