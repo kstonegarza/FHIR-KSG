@@ -1,22 +1,34 @@
-# SMART Patient App
+# Second Look
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient opens the app, signs in against the SMART Health IT R4 sandbox, and the app reads their Patient resource.
+A patient-facing SMART on FHIR app for GitHub Pages. Patients sign in through the SMART Health IT R4 sandbox to view their record.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Calls `FHIR.oauth2.ready()` and shows name, gender, birth date, and age. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `index.html` | App home and OAuth redirect target. Shows patient details, allergies, active medications, and active diagnoses. |
+| `launch.html` | Patient sign-in page and patient selector. |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `README.md` | Publishing instructions and how to sign in. |
+
+## Penicillin allergy review
+
+Patients age 16 or older with a penicillin-family allergy on record can complete a patient-friendly PEN-FAST screen. The score and answers are for care-team review only. The screen does not diagnose an allergy, tell a patient to take penicillin, or change the allergy record.
+
+Answers stay in the page and are not sent to a provider. Patients can copy or print a summary to share with their care team. A provider-facing service is not configured yet.
+
+The patient education is based on CDC information about reported penicillin allergies, allergy evaluation, and the role of penicillin in treatment:
+
+- [CDC: Clinical Features of Penicillin Allergy](https://www.cdc.gov/antibiotic-use/hcp/clinical-signs/index.html)
+- [CDC: Managing Persons Who Have a History of Penicillin Allergy](https://www.cdc.gov/std/treatment-guidelines/penicillin-allergy.htm)
+- [PEN-FAST development and validation study](https://pubmed.ncbi.nlm.nih.gov/32176248/)
 
 ## Publish and verify
 
 1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html`. The SMART sandbox asks you to sign in as a patient. After you approve access, the app opens `index.html` and shows that patient's name, gender, birth date, and age.
+3. After deployment, open `launch.html`, choose a sample patient, and sign in. The app returns to `index.html` and loads the patient's record.
 
 | Page | Default GitHub Pages URL |
 | --- | --- |
@@ -28,4 +40,4 @@ These URLs assume a project site with the default domain. A repository named `<o
 
 ## Patient sign-in
 
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope is `launch/patient openid fhirUser patient/Patient.read`, so the sandbox asks which patient is signing in and the app can read that Patient resource. The sandbox sends the browser back to `index.html`, and `FHIR.oauth2.ready()` exchanges the authorization code for an access token. [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+`launch.html` opens the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) patient selector. The app requests read access to Patient, AllergyIntolerance, MedicationRequest, and Condition resources. The sandbox sends the browser back to `index.html`, and `FHIR.oauth2.ready()` completes sign-in. [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)

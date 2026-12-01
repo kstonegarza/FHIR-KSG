@@ -42,9 +42,46 @@
     .item-detail { margin-top: 1px; color: #657384; font-size: 11px; }
     .allergy-highlight { color: #b51f24; }
     .badge { padding: 1px 6px; border-radius: 10px; background: #fde9e9; color: #a51f24; font-size: 9px; font-weight: 600; }
+    .penfast-prompt, .penfast-screen { margin-top: 14px; }
+    .penfast-prompt h2, .penfast-screen h2 { font-size: 16px; }
+    .penfast-prompt p, .penfast-screen p { margin-top: 8px; }
+    .penfast-start { width: 100%; margin-top: 12px; background: #24547d; color: #fff; font-weight: 650; }
+    .penfast-start:hover { background: #1d4568; }
+    .penfast-education { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e3e8ed; }
+    .penfast-education h3, .penfast-result h3 { margin: 0; font-size: 13px; }
+    .penfast-education p + p { margin-top: 6px; }
+    .penfast-education a { display: inline-block; margin-top: 8px; color: #24547d; }
+    .penfast-note { color: #657384; font-size: 12px; }
+    .penfast-intro { color: #526071; }
+    .penfast-question { margin: 16px 0 0; padding: 0; border: 0; }
+    .penfast-question legend { font-weight: 700; }
+    .penfast-question-help { margin-top: 3px !important; color: #657384; font-size: 12px; }
+    .penfast-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .penfast-options label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #dce3e9; border-radius: 6px; background: #fff; }
+    .penfast-options input { accent-color: #24547d; }
+    .penfast-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .penfast-actions .button-primary { background: #24547d; color: #fff; font-weight: 650; }
+    .penfast-actions .button-primary:hover { background: #1d4568; }
+    .penfast-result { margin-top: 16px; }
+    .penfast-alert { padding: 10px 12px; border-left: 3px solid #bf7618; background: #fff8ed; }
+    .penfast-summary { margin-top: 14px; padding: 14px; border: 1px solid #dce3e9; border-radius: 8px; background: #fff; }
+    .penfast-summary h3 { margin: 0 0 8px; }
+    .penfast-summary p { margin-top: 6px; }
+    .penfast-summary ul { margin: 8px 0; padding-left: 20px; }
+    .penfast-summary .summary-warning { font-weight: 650; }
+    .penfast-copy-status { color: #24547d; font-size: 12px; }
     .error { margin-top: 9px; padding: 8px 10px; border-left: 3px solid #a51f24; color: #7f1b1f; background: #fff5f5; }
     .footer { margin-top: 16px; color: #657384; font-size: 10px; }
     [hidden] { display: none !important; }
+    @media print {
+      body.print-penfast * { visibility: hidden !important; }
+      body.print-penfast #penfast-summary,
+      body.print-penfast #penfast-summary * { visibility: visible !important; }
+      body.print-penfast #penfast-summary {
+        position: absolute !important; top: 0; left: 0; width: 100%; margin: 0; padding: 24px;
+        border: 0; border-radius: 0; background: #fff;
+      }
+    }
     @media (max-width: 560px) {
       body { padding: 20px 14px 28px; }
       .patient-card { padding: 17px; }
@@ -104,6 +141,83 @@
         </div>
       </section>
 
+      <section id="penfast-prompt" class="card penfast-prompt" hidden aria-labelledby="penfast-prompt-heading">
+        <h2 id="penfast-prompt-heading">Penicillin allergy review</h2>
+        <p>You might be able to have your penicillin allergy checked. Your care team can review your answers and decide whether to test you, keep the allergy on your record, or remove it.</p>
+        <button id="penfast-start" class="button penfast-start" type="button">Take the quick PEN-FAST questionnaire</button>
+        <div class="penfast-education">
+          <h3>Why review this allergy?</h3>
+          <p>About 1 in 10 people in the U.S. say they have a penicillin allergy. Fewer than 1 in 100 people are truly allergic.</p>
+          <p>For some infections, penicillin is the first-choice medicine. An allergy in your record may limit your care choices.</p>
+          <a href="https://www.cdc.gov/antibiotic-use/hcp/clinical-signs/index.html">Learn more from the CDC</a>
+        </div>
+        <p class="penfast-note">This screen does not diagnose an allergy or change your record. Do not take penicillin to test it.</p>
+      </section>
+
+      <section id="penfast-screen" class="card penfast-screen" hidden aria-labelledby="penfast-screen-heading">
+        <div class="card-heading">
+          <h2 id="penfast-screen-heading">PEN-FAST screening questions</h2>
+          <button id="penfast-back" class="button" type="button">Back</button>
+        </div>
+        <p class="penfast-intro">These questions help your care team review your allergy. They do not tell you if it is safe to take penicillin.</p>
+        <form id="penfast-form">
+          <fieldset class="penfast-question">
+            <legend>1. Did your reaction happen in the last 5 years?</legend>
+            <div class="penfast-options">
+              <label><input type="radio" name="recent" value="yes" required> Yes</label>
+              <label><input type="radio" name="recent" value="no"> No</label>
+              <label><input type="radio" name="recent" value="unsure"> Not sure</label>
+            </div>
+          </fieldset>
+          <fieldset class="penfast-question">
+            <legend>2. Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat?</legend>
+            <p class="penfast-question-help">Also say yes if you had a severe skin reaction, such as blisters, peeling, or sores in your mouth or eyes, or if a doctor said it harmed an organ or your blood.</p>
+            <div class="penfast-options">
+              <label><input type="radio" name="severe" value="yes" required> Yes</label>
+              <label><input type="radio" name="severe" value="no"> No</label>
+              <label><input type="radio" name="severe" value="unsure"> Not sure</label>
+            </div>
+          </fieldset>
+          <fieldset class="penfast-question">
+            <legend>3. Did you need medicine or other care for the reaction?</legend>
+            <div class="penfast-options">
+              <label><input type="radio" name="treated" value="yes" required> Yes</label>
+              <label><input type="radio" name="treated" value="no"> No</label>
+              <label><input type="radio" name="treated" value="unsure"> Not sure</label>
+            </div>
+          </fieldset>
+          <p class="penfast-note">Your answers are not sent or saved. After you finish, you can copy or print a summary to share with your care team.</p>
+          <div class="penfast-actions">
+            <button class="button button-primary" type="submit">Review my answers</button>
+            <button id="penfast-cancel" class="button" type="button">Cancel</button>
+          </div>
+        </form>
+        <div id="penfast-result" class="penfast-result" hidden>
+          <h3 id="penfast-result-heading">Your answers are ready to share</h3>
+          <p id="penfast-result-message"></p>
+          <p id="penfast-result-score"></p>
+          <div id="penfast-summary" class="penfast-summary">
+            <h3>Second Look PEN-FAST screening summary</h3>
+            <p id="penfast-summary-patient"></p>
+            <p id="penfast-summary-date"></p>
+            <p id="penfast-summary-allergy"></p>
+            <ul>
+              <li>Reaction in the last 5 years: <span id="penfast-summary-recent"></span></li>
+              <li>Severe reaction: <span id="penfast-summary-severe"></span></li>
+              <li>Needed treatment: <span id="penfast-summary-treated"></span></li>
+            </ul>
+            <p id="penfast-summary-score"></p>
+            <p class="summary-warning">This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record.</p>
+          </div>
+          <div class="penfast-actions">
+            <button id="penfast-copy" class="button button-primary" type="button">Copy summary</button>
+            <button id="penfast-print" class="button" type="button">Print summary</button>
+            <button id="penfast-edit" class="button" type="button">Change answers</button>
+          </div>
+          <p id="penfast-copy-status" class="penfast-copy-status" role="status" hidden></p>
+        </div>
+      </section>
+
       <div class="card-grid">
         <section class="card" aria-labelledby="allergies-heading">
           <div class="card-heading">
@@ -144,6 +258,9 @@
     <p class="footer">Example values for layout only. Live data comes from the SMART Health IT R4 sandbox.</p>
   </main>
   <script>
+    var currentPatientCanUsePenfast = false;
+    var penicillinAllergyNames = [];
+    var penfastSummaryText = "";
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
 
@@ -179,6 +296,21 @@
       location.href = "./";
     });
 
+    document.getElementById("penfast-start").addEventListener("click", startPenfast);
+    document.getElementById("penfast-back").addEventListener("click", closePenfast);
+    document.getElementById("penfast-cancel").addEventListener("click", closePenfast);
+    document.getElementById("penfast-form").addEventListener("submit", showPenfastResults);
+    document.getElementById("penfast-edit").addEventListener("click", function () {
+      document.getElementById("penfast-result").hidden = true;
+      document.getElementById("penfast-form").hidden = false;
+      document.getElementById("penfast-copy-status").hidden = true;
+    });
+    document.getElementById("penfast-copy").addEventListener("click", copyPenfastSummary);
+    document.getElementById("penfast-print").addEventListener("click", printPenfastSummary);
+    window.addEventListener("afterprint", function () {
+      document.body.classList.remove("print-penfast");
+    });
+
     function showPatient(patient) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("loading").hidden = true;
@@ -191,6 +323,7 @@
         : "Not recorded";
       document.getElementById("birth-date").textContent = patient.birthDate || "Not recorded";
       var age = formatAge(patient.birthDate);
+      currentPatientCanUsePenfast = patientIs16OrOlder(patient.birthDate);
       document.getElementById("age").textContent = age === null ? "" : "(age " + age + ")";
       document.getElementById("identifier").textContent = formatIdentifier(patient.identifier);
     }
@@ -237,6 +370,10 @@
       var allergies = getResources(response, "AllergyIntolerance");
       document.getElementById("allergies-loading").hidden = true;
       document.getElementById("allergies-count").textContent = allergies.length + " recorded";
+      var penicillinAllergies = allergies.filter(isPenicillinFamily);
+      penicillinAllergyNames = penicillinAllergies.map(allergyName);
+      document.getElementById("penfast-prompt").hidden = !(currentPatientCanUsePenfast
+        && penicillinAllergies.length);
       if (!allergies.length) {
         document.getElementById("no-allergies").hidden = false;
         return;
@@ -263,6 +400,118 @@
         list.appendChild(item);
       });
       list.hidden = false;
+    }
+
+    function startPenfast() {
+      document.getElementById("penfast-prompt").hidden = true;
+      document.getElementById("penfast-screen").hidden = false;
+      document.getElementById("penfast-form").hidden = false;
+      document.getElementById("penfast-result").hidden = true;
+      document.getElementById("penfast-screen").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function closePenfast() {
+      document.getElementById("penfast-screen").hidden = true;
+      document.getElementById("penfast-prompt").hidden = false;
+      document.getElementById("penfast-form").reset();
+      document.getElementById("penfast-form").hidden = false;
+      document.getElementById("penfast-result").hidden = true;
+      document.getElementById("penfast-copy-status").hidden = true;
+    }
+
+    function showPenfastResults(event) {
+      event.preventDefault();
+      var answers = new FormData(event.currentTarget);
+      var recent = answers.get("recent");
+      var severe = answers.get("severe");
+      var treated = answers.get("treated");
+      var needsReview = recent === "unsure" || severe === "unsure" || treated === "unsure";
+      var score = needsReview
+        ? null
+        : (recent === "yes" ? 2 : 0) + (severe === "yes" ? 2 : 0) + (treated === "yes" ? 1 : 0);
+      var answerNames = {
+        yes: "Yes",
+        no: "No",
+        unsure: "Not sure"
+      };
+      var scoreText = score === null
+        ? "PEN-FAST points: Not calculated because one or more answers were not sure."
+        : "PEN-FAST points for care-team review: " + score + " of 5.";
+
+      document.getElementById("penfast-form").hidden = true;
+      document.getElementById("penfast-result").hidden = false;
+      document.getElementById("penfast-result-score").textContent = scoreText;
+      document.getElementById("penfast-summary-recent").textContent = answerNames[recent];
+      document.getElementById("penfast-summary-severe").textContent = answerNames[severe];
+      document.getElementById("penfast-summary-treated").textContent = answerNames[treated];
+      document.getElementById("penfast-summary-score").textContent = scoreText;
+      document.getElementById("penfast-summary-patient").textContent = summaryPatientDetails();
+      document.getElementById("penfast-summary-date").textContent = "Completed: " + new Date().toLocaleDateString();
+      document.getElementById("penfast-summary-allergy").textContent = "Allergy on record: " + penicillinAllergyNames.join(", ");
+
+      var heading = document.getElementById("penfast-result-heading");
+      var message = document.getElementById("penfast-result-message");
+      if (severe === "yes") {
+        heading.textContent = "Please talk with your care team";
+        message.textContent = "Your answers include a severe reaction. Some serious reactions need an allergy expert to review them. Do not take penicillin to test it.";
+      } else if (needsReview) {
+        heading.textContent = "Your care team can help review your answers";
+        message.textContent = "One or more answers were not sure. Your care team can help you review what happened.";
+      } else {
+        heading.textContent = "Your answers are ready to share";
+        message.textContent = "Your care team can review your answers and decide whether testing, confirming the allergy, or changing the record is right for you.";
+      }
+
+      penfastSummaryText = buildPenfastSummaryText(
+        answerNames[recent],
+        answerNames[severe],
+        answerNames[treated],
+        scoreText
+      );
+      document.getElementById("penfast-copy-status").hidden = true;
+      document.getElementById("penfast-result").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function summaryPatientDetails() {
+      var name = document.getElementById("patient-name").textContent;
+      var birthDate = document.getElementById("birth-date").textContent;
+      var patientId = document.getElementById("identifier").textContent;
+      return "Patient: " + name + " | Date of birth: " + birthDate + " | Patient ID: " + patientId;
+    }
+
+    function buildPenfastSummaryText(recent, severe, treated, scoreText) {
+      return [
+        "Second Look PEN-FAST screening summary",
+        summaryPatientDetails(),
+        "Completed: " + new Date().toLocaleDateString(),
+        "Allergy on record: " + penicillinAllergyNames.join(", "),
+        "Reaction in the last 5 years: " + recent,
+        "Severe reaction: " + severe,
+        "Needed treatment: " + treated,
+        scoreText,
+        "This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record."
+      ].join("\n");
+    }
+
+    function copyPenfastSummary() {
+      var status = document.getElementById("penfast-copy-status");
+      status.hidden = false;
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        status.textContent = "Copy is not available here. Use Print summary to save or share your answers.";
+        return;
+      }
+      navigator.clipboard.writeText(penfastSummaryText)
+        .then(function () {
+          status.textContent = "Summary copied. You can paste it into a message for your care team.";
+        })
+        .catch(function () {
+          status.textContent = "The summary could not be copied. Use Print summary to save or share your answers.";
+        });
+    }
+
+    function printPenfastSummary() {
+      document.body.classList.add("print-penfast");
+      window.print();
     }
 
     function showMedications(response) {
@@ -341,7 +590,7 @@
       codings.forEach(function (coding) {
         labels.push(coding.display || "");
       });
-      var penicillinTerms = /\b(penicillin|amoxicillin|ampicillin|piperacillin|oxacillin|cloxacillin|dicloxacillin|flucloxacillin|nafcillin|ticarcillin|carbenicillin|mezlocillin|azlocillin|temocillin)\b/i;
+      var penicillinTerms = /\b(penicillins?|aminopenicillins?|benzylpenicillins?|phenoxymethylpenicillins?|amoxicillin|ampicillin|piperacillin|oxacillin|cloxacillin|dicloxacillin|flucloxacillin|nafcillin|ticarcillin|carbenicillin|mezlocillin|azlocillin|temocillin)\b/i;
       return labels.some(function (label) {
         return penicillinTerms.test(label);
       });
@@ -506,6 +755,41 @@
         age -= 1;
       }
       return age;
+    }
+
+    function patientIs16OrOlder(birthDate) {
+      if (typeof birthDate !== "string" || !/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(birthDate)) {
+        return false;
+      }
+      var parts = birthDate.split("-");
+      var year = Number(parts[0]);
+      var month = parts[1] ? Number(parts[1]) : null;
+      var day = parts[2] ? Number(parts[2]) : null;
+      if (year < 1 || (month !== null && (month < 1 || month > 12))) {
+        return false;
+      }
+      if (day !== null) {
+        var daysInMonth = new Date(year, month, 0).getDate();
+        if (day < 1 || day > daysInMonth) {
+          return false;
+        }
+      }
+
+      var today = new Date();
+      var yearDifference = today.getFullYear() - year;
+      if (yearDifference > 16) {
+        return true;
+      }
+      if (yearDifference < 16 || month === null) {
+        return false;
+      }
+      if (today.getMonth() + 1 > month) {
+        return true;
+      }
+      if (today.getMonth() + 1 < month || day === null) {
+        return false;
+      }
+      return today.getDate() >= day;
     }
   </script>
 </body>
