@@ -54,7 +54,8 @@
     .penfast-completed { margin-top: 12px; padding: 10px 12px; border-left: 3px solid #24547d; background: #f4f8fc; }
     .penfast-completed h3 { margin: 0; font-size: 13px; }
     .penfast-completed p { margin-top: 6px; }
-    .penfast-completed a { display: inline-block; margin-top: 8px; color: #24547d; font-weight: 650; }
+    .penfast-completed-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .penfast-completed-links a { color: #24547d; font-weight: 650; }
     .penfast-note { color: #657384; font-size: 12px; }
     .penfast-intro { color: #526071; }
     .penfast-question { margin: 16px 0 0; padding: 0; border: 0; }
@@ -190,7 +191,7 @@
               <label><input type="radio" name="treated" value="unsure"> Not sure</label>
             </div>
           </fieldset>
-          <p class="penfast-note">Your answers are not sent or saved. After you finish, you can copy or print a summary to share with your care team.</p>
+          <p class="penfast-note">Your answers are not sent automatically. When you choose Close and save, they are saved for this browser session only. You can also copy or print a summary to share with your care team.</p>
           <div class="penfast-actions">
             <button class="button button-primary" type="submit">Review my answers</button>
             <button id="penfast-cancel" class="button" type="button">Cancel</button>
@@ -217,8 +218,10 @@
             <button id="penfast-copy" class="button button-primary" type="button">Copy summary</button>
             <button id="penfast-print" class="button" type="button">Print summary</button>
             <button id="penfast-edit" class="button" type="button">Change answers</button>
+            <button id="penfast-close-save" class="button button-primary" type="button">Close and save</button>
           </div>
           <p id="penfast-copy-status" class="penfast-copy-status" role="status" hidden></p>
+          <p id="penfast-save-status" class="penfast-copy-status" role="status" hidden></p>
         </div>
       </section>
 
@@ -233,9 +236,13 @@
         <p id="no-allergies" role="status" hidden>No allergy on record.</p>
           <ul id="allergies-list" class="list" hidden></ul>
         <section id="penfast-completed" class="penfast-completed" hidden role="status" aria-labelledby="penfast-completed-heading">
-          <h3 id="penfast-completed-heading">PEN-FAST questionnaire completed</h3>
-          <p>Your answers are ready for your medical team to review when you share them. They are not sent automatically.</p>
-          <a href="#penfast-summary">View results to share</a>
+          <h3 id="penfast-completed-heading">PEN-FAST completed and saved</h3>
+          <p>Completed: <time id="penfast-completed-date"></time></p>
+          <p>Saved for this browser session only. Your results are not sent automatically.</p>
+          <div class="penfast-completed-links">
+            <a id="penfast-view-saved" href="#penfast-summary">View saved results</a>
+            <a id="penfast-retake" href="#penfast-screen">Retake questionnaire</a>
+          </div>
         </section>
         </section>
 
@@ -268,8 +275,13 @@
   </main>
   <script>
     var currentPatientCanUsePenfast = false;
+    var currentPatientId = "";
+    var penfastResultStorageKey = "";
     var penicillinAllergyNames = [];
     var penfastSummaryText = "";
+    var currentPenfastResult = null;
+    var savedPenfastResult = null;
+    var currentPenfastResultIsSaved = false;
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
 
@@ -277,8 +289,8 @@
     FHIR.oauth2.ready()
       .then(function (client) {
         return client.patient.read().then(function (patient) {
-          showPatient(patient);
           var patientId = client.patient.id;
+          showPatient(patient, patientId);
           loadAllergies(client, patientId)
             .then(showAllergies)
             .catch(function () { showResourceError("allergies", "We couldn't load allergies."); });
@@ -305,27 +317,45 @@
       location.href = "./";
     });
 
-    document.getElementById("penfast-start").addEventListener("click", startPenfast);
+    document.getElementById("penfast-start").addEventListener("click", function () {
+      startPenfast(false);
+    });
     document.getElementById("penfast-back").addEventListener("click", closePenfast);
     document.getElementById("penfast-cancel").addEventListener("click", closePenfast);
     document.getElementById("penfast-form").addEventListener("submit", showPenfastResults);
     document.getElementById("penfast-edit").addEventListener("click", function () {
+      setPenfastFormAnswers(currentPenfastResult.answers);
+      currentPenfastResult = null;
+      currentPenfastResultIsSaved = false;
       document.getElementById("penfast-result").hidden = true;
       document.getElementById("penfast-form").hidden = false;
-      document.getElementById("penfast-completed").hidden = true;
       document.getElementById("penfast-copy-status").hidden = true;
+      document.getElementById("penfast-save-status").hidden = true;
     });
     document.getElementById("penfast-copy").addEventListener("click", copyPenfastSummary);
     document.getElementById("penfast-print").addEventListener("click", printPenfastSummary);
+    document.getElementById("penfast-close-save").addEventListener("click", closeAndSavePenfast);
+    document.getElementById("penfast-view-saved").addEventListener("click", function (event) {
+      event.preventDefault();
+      showSavedPenfastResults();
+    });
+    document.getElementById("penfast-retake").addEventListener("click", function (event) {
+      event.preventDefault();
+      startPenfast(true);
+    });
     window.addEventListener("afterprint", function () {
       document.body.classList.remove("print-penfast");
     });
 
-    function showPatient(patient) {
+    function showPatient(patient, patientId) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("loading").hidden = true;
       document.getElementById("record").hidden = false;
       document.getElementById("sign-out").hidden = false;
+      currentPatientId = patientId || patient.id || "";
+      penfastResultStorageKey = currentPatientId
+        ? "secondLook.penfast.saved." + encodeURIComponent(currentPatientId)
+        : "";
       var name = formatName(patient);
       document.getElementById("patient-name").textContent = name;
       document.getElementById("gender").textContent = patient.gender
@@ -382,8 +412,10 @@
       document.getElementById("allergies-count").textContent = allergies.length + " recorded";
       var penicillinAllergies = allergies.filter(isPenicillinFamily);
       penicillinAllergyNames = penicillinAllergies.map(allergyName);
-      document.getElementById("penfast-prompt").hidden = !(currentPatientCanUsePenfast
-        && penicillinAllergies.length);
+      var canUsePenfast = currentPatientCanUsePenfast && penicillinAllergies.length > 0;
+      document.getElementById("penfast-prompt").hidden = !canUsePenfast;
+      document.getElementById("penfast-completed").hidden = true;
+      savedPenfastResult = null;
       if (!allergies.length) {
         document.getElementById("no-allergies").hidden = false;
         return;
@@ -410,32 +442,59 @@
         list.appendChild(item);
       });
       list.hidden = false;
+      if (canUsePenfast) {
+        restoreSavedPenfastResult();
+      }
     }
 
-    function startPenfast() {
+    function startPenfast(isRetake) {
       document.getElementById("penfast-prompt").hidden = true;
       document.getElementById("penfast-screen").hidden = false;
       document.getElementById("penfast-form").hidden = false;
       document.getElementById("penfast-result").hidden = true;
+      if (isRetake) {
+        document.getElementById("penfast-form").reset();
+        document.getElementById("penfast-copy-status").hidden = true;
+        document.getElementById("penfast-save-status").hidden = true;
+        currentPenfastResult = null;
+        currentPenfastResultIsSaved = false;
+      }
       document.getElementById("penfast-screen").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function closePenfast() {
       document.getElementById("penfast-screen").hidden = true;
-      document.getElementById("penfast-prompt").hidden = false;
+      document.getElementById("penfast-prompt").hidden = !!savedPenfastResult;
       document.getElementById("penfast-form").reset();
       document.getElementById("penfast-form").hidden = false;
       document.getElementById("penfast-result").hidden = true;
-      document.getElementById("penfast-completed").hidden = true;
+      document.getElementById("penfast-completed").hidden = !savedPenfastResult;
       document.getElementById("penfast-copy-status").hidden = true;
+      document.getElementById("penfast-save-status").hidden = true;
+      currentPenfastResult = null;
+      currentPenfastResultIsSaved = false;
     }
 
     function showPenfastResults(event) {
       event.preventDefault();
-      var answers = new FormData(event.currentTarget);
-      var recent = answers.get("recent");
-      var severe = answers.get("severe");
-      var treated = answers.get("treated");
+      var formData = new FormData(event.currentTarget);
+      currentPenfastResult = {
+        answers: {
+          recent: formData.get("recent"),
+          severe: formData.get("severe"),
+          treated: formData.get("treated")
+        },
+        completedAt: new Date().toISOString()
+      };
+      currentPenfastResultIsSaved = false;
+      renderPenfastResult(currentPenfastResult, false);
+      document.getElementById("penfast-result").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderPenfastResult(result, isSaved) {
+      var recent = result.answers.recent;
+      var severe = result.answers.severe;
+      var treated = result.answers.treated;
       var needsReview = recent === "unsure" || severe === "unsure" || treated === "unsure";
       var score = needsReview
         ? null
@@ -451,14 +510,14 @@
 
       document.getElementById("penfast-form").hidden = true;
       document.getElementById("penfast-result").hidden = false;
-      document.getElementById("penfast-completed").hidden = false;
       document.getElementById("penfast-result-score").textContent = scoreText;
       document.getElementById("penfast-summary-recent").textContent = answerNames[recent];
       document.getElementById("penfast-summary-severe").textContent = answerNames[severe];
       document.getElementById("penfast-summary-treated").textContent = answerNames[treated];
       document.getElementById("penfast-summary-score").textContent = scoreText;
       document.getElementById("penfast-summary-patient").textContent = summaryPatientDetails();
-      document.getElementById("penfast-summary-date").textContent = "Completed: " + new Date().toLocaleDateString();
+      var completedDate = new Date(result.completedAt).toLocaleDateString();
+      document.getElementById("penfast-summary-date").textContent = "Completed: " + completedDate;
       document.getElementById("penfast-summary-allergy").textContent = "Allergy on record: " + penicillinAllergyNames.join(", ");
 
       var heading = document.getElementById("penfast-result-heading");
@@ -478,9 +537,132 @@
         answerNames[recent],
         answerNames[severe],
         answerNames[treated],
-        scoreText
+        scoreText,
+        completedDate
       );
       document.getElementById("penfast-copy-status").hidden = true;
+      document.getElementById("penfast-save-status").hidden = true;
+      document.getElementById("penfast-close-save").textContent = isSaved ? "Close" : "Close and save";
+      currentPenfastResult = result;
+      currentPenfastResultIsSaved = isSaved;
+    }
+
+    function setPenfastFormAnswers(answers) {
+      ["recent", "severe", "treated"].forEach(function (name) {
+        var option = document.querySelector('input[name="' + name + '"][value="' + answers[name] + '"]');
+        if (option) {
+          option.checked = true;
+        }
+      });
+    }
+
+    function closeAndSavePenfast() {
+      if (currentPenfastResultIsSaved) {
+        closePenfast();
+        return;
+      }
+      if (!currentPenfastResult) {
+        setPenfastSaveStatus("There are no completed answers to save yet.");
+        return;
+      }
+      if (!penfastResultStorageKey) {
+        setPenfastSaveStatus("We couldn't save your results for this patient. Copy or print the summary to keep it.");
+        return;
+      }
+
+      var resultToSave = {
+        version: 1,
+        patientId: currentPatientId,
+        answers: currentPenfastResult.answers,
+        completedAt: currentPenfastResult.completedAt
+      };
+      try {
+        sessionStorage.setItem(penfastResultStorageKey, JSON.stringify(resultToSave));
+      } catch (error) {
+        setPenfastSaveStatus("We couldn't save your results in this browser session. Keep this page open or copy or print the summary.");
+        return;
+      }
+
+      savedPenfastResult = resultToSave;
+      currentPenfastResultIsSaved = true;
+      displaySavedPenfastResult();
+      document.getElementById("penfast-screen").hidden = true;
+      document.getElementById("penfast-prompt").hidden = true;
+      document.getElementById("penfast-form").reset();
+      document.getElementById("penfast-form").hidden = false;
+      document.getElementById("penfast-result").hidden = true;
+      document.getElementById("penfast-copy-status").hidden = true;
+      document.getElementById("penfast-save-status").hidden = true;
+      document.getElementById("penfast-completed").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function setPenfastSaveStatus(message) {
+      var status = document.getElementById("penfast-save-status");
+      status.textContent = message;
+      status.hidden = false;
+    }
+
+    function displaySavedPenfastResult() {
+      var completedAt = new Date(savedPenfastResult.completedAt);
+      var completedDate = document.getElementById("penfast-completed-date");
+      completedDate.textContent = completedAt.toLocaleDateString();
+      completedDate.dateTime = savedPenfastResult.completedAt;
+      document.getElementById("penfast-completed").hidden = false;
+    }
+
+    function restoreSavedPenfastResult() {
+      if (!penfastResultStorageKey) {
+        return;
+      }
+      var storedResult;
+      try {
+        storedResult = sessionStorage.getItem(penfastResultStorageKey);
+      } catch (error) {
+        showError("We couldn't check for saved PEN-FAST results. You can still take the questionnaire.");
+        return;
+      }
+      if (!storedResult) {
+        return;
+      }
+
+      var result;
+      try {
+        result = JSON.parse(storedResult);
+      } catch (error) {
+        showError("We couldn't read your saved PEN-FAST results. You can take the questionnaire again.");
+        return;
+      }
+      if (!isValidSavedPenfastResult(result)) {
+        showError("Your saved PEN-FAST results could not be opened. You can take the questionnaire again.");
+        return;
+      }
+
+      savedPenfastResult = result;
+      displaySavedPenfastResult();
+      document.getElementById("penfast-prompt").hidden = true;
+    }
+
+    function isValidSavedPenfastResult(result) {
+      var validAnswers = ["yes", "no", "unsure"];
+      return result
+        && result.version === 1
+        && result.patientId === currentPatientId
+        && result.answers
+        && validAnswers.indexOf(result.answers.recent) !== -1
+        && validAnswers.indexOf(result.answers.severe) !== -1
+        && validAnswers.indexOf(result.answers.treated) !== -1
+        && typeof result.completedAt === "string"
+        && !isNaN(Date.parse(result.completedAt));
+    }
+
+    function showSavedPenfastResults() {
+      if (!savedPenfastResult) {
+        showError("No saved PEN-FAST results are available in this browser session.");
+        return;
+      }
+      document.getElementById("penfast-prompt").hidden = true;
+      document.getElementById("penfast-screen").hidden = false;
+      renderPenfastResult(savedPenfastResult, true);
       document.getElementById("penfast-result").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
@@ -491,11 +673,11 @@
       return "Patient: " + name + " | Date of birth: " + birthDate + " | Patient ID: " + patientId;
     }
 
-    function buildPenfastSummaryText(recent, severe, treated, scoreText) {
+    function buildPenfastSummaryText(recent, severe, treated, scoreText, completedDate) {
       return [
         "Second Look PEN-FAST screening summary",
         summaryPatientDetails(),
-        "Completed: " + new Date().toLocaleDateString(),
+        "Completed: " + completedDate,
         "Allergy on record: " + penicillinAllergyNames.join(", "),
         "Reaction in the last 5 years: " + recent,
         "Severe reaction: " + severe,
