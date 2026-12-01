@@ -1020,7 +1020,7 @@
       return String(Math.round(numeric));
     }
 
-    function formatWholeObservationValue(observation, fallbackUnit) {
+    function formatWholeObservationValue(observation, displayUnit) {
       if (!observation || !observation.valueQuantity || observation.valueQuantity.value === undefined) {
         return null;
       }
@@ -1028,7 +1028,7 @@
       if (!isFinite(numeric)) {
         return null;
       }
-      var unit = observation.valueQuantity.unit || fallbackUnit || "";
+      var unit = displayUnit || observation.valueQuantity.unit || "";
       return String(Math.round(numeric)) + (unit ? " " + unit : "");
     }
 
