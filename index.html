@@ -51,6 +51,10 @@
     .penfast-education h3, .penfast-result h3 { margin: 0; font-size: 13px; }
     .penfast-education p + p { margin-top: 6px; }
     .penfast-education a { display: inline-block; margin-top: 8px; color: #24547d; }
+    .penfast-completed { margin-top: 12px; padding: 10px 12px; border-left: 3px solid #24547d; background: #f4f8fc; }
+    .penfast-completed h3 { margin: 0; font-size: 13px; }
+    .penfast-completed p { margin-top: 6px; }
+    .penfast-completed a { display: inline-block; margin-top: 8px; color: #24547d; font-weight: 650; }
     .penfast-note { color: #657384; font-size: 12px; }
     .penfast-intro { color: #526071; }
     .penfast-question { margin: 16px 0 0; padding: 0; border: 0; }
@@ -149,7 +153,7 @@
           <h3>Why review this allergy?</h3>
           <p>About 1 in 10 people in the U.S. say they have a penicillin allergy. Fewer than 1 in 100 people are truly allergic.</p>
           <p>For some infections, penicillin is the first-choice medicine. An allergy in your record may limit your care choices.</p>
-          <a href="https://www.cdc.gov/antibiotic-use/hcp/clinical-signs/index.html">Learn more from the CDC</a>
+          <a href="https://www.cdc.gov/antibiotic-use/hcp/clinical-signs/index.html" target="_blank" rel="noopener noreferrer">Learn more from the CDC</a>
         </div>
         <p class="penfast-note">This screen does not diagnose an allergy or change your record. Do not take penicillin to test it.</p>
       </section>
@@ -228,6 +232,11 @@
         <p id="allergies-error" class="error" role="alert" hidden></p>
         <p id="no-allergies" role="status" hidden>No allergy on record.</p>
           <ul id="allergies-list" class="list" hidden></ul>
+        <section id="penfast-completed" class="penfast-completed" hidden role="status" aria-labelledby="penfast-completed-heading">
+          <h3 id="penfast-completed-heading">PEN-FAST questionnaire completed</h3>
+          <p>Your answers are ready for your medical team to review when you share them. They are not sent automatically.</p>
+          <a href="#penfast-summary">View results to share</a>
+        </section>
         </section>
 
         <section class="card" aria-labelledby="medications-heading">
@@ -303,6 +312,7 @@
     document.getElementById("penfast-edit").addEventListener("click", function () {
       document.getElementById("penfast-result").hidden = true;
       document.getElementById("penfast-form").hidden = false;
+      document.getElementById("penfast-completed").hidden = true;
       document.getElementById("penfast-copy-status").hidden = true;
     });
     document.getElementById("penfast-copy").addEventListener("click", copyPenfastSummary);
@@ -416,6 +426,7 @@
       document.getElementById("penfast-form").reset();
       document.getElementById("penfast-form").hidden = false;
       document.getElementById("penfast-result").hidden = true;
+      document.getElementById("penfast-completed").hidden = true;
       document.getElementById("penfast-copy-status").hidden = true;
     }
 
@@ -440,6 +451,7 @@
 
       document.getElementById("penfast-form").hidden = true;
       document.getElementById("penfast-result").hidden = false;
+      document.getElementById("penfast-completed").hidden = false;
       document.getElementById("penfast-result-score").textContent = scoreText;
       document.getElementById("penfast-summary-recent").textContent = answerNames[recent];
       document.getElementById("penfast-summary-severe").textContent = answerNames[severe];
