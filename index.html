@@ -40,6 +40,10 @@
     .list-item { padding: 8px 0 7px; border-top: 1px solid #e3e8ed; }
     .item-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 650; }
     .item-detail { margin-top: 1px; color: #657384; font-size: 11px; }
+    .result-row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 8px 0 7px; border-top: 1px solid #e3e8ed; }
+    .result-label { color: #526071; font-size: 12px; font-weight: 650; }
+    .result-value { font-size: 12px; }
+    .result-date { display: block; margin-top: 1px; color: #657384; font-size: 10px; }
     .allergy-highlight { color: #b51f24; }
     .badge { padding: 1px 6px; border-radius: 10px; background: #fde9e9; color: #a51f24; font-size: 9px; font-weight: 600; }
     .penfast-prompt, .penfast-screen { margin-top: 14px; }
@@ -267,6 +271,48 @@
           <p id="no-conditions" role="status" hidden>No active diagnoses are recorded for this patient.</p>
           <ul id="conditions-list" class="list" hidden></ul>
         </section>
+
+        <section class="card" aria-labelledby="immunizations-heading">
+          <div class="card-heading">
+            <h2 id="immunizations-heading">Immunizations</h2>
+            <span id="immunizations-count" class="count"></span>
+          </div>
+          <p id="immunizations-loading" role="status">Loading immunizations...</p>
+          <p id="immunizations-error" class="error" role="alert" hidden></p>
+          <p id="no-immunizations" role="status" hidden>None listed.</p>
+          <ul id="immunizations-list" class="list" hidden></ul>
+        </section>
+
+        <section class="card" aria-labelledby="results-heading">
+          <div class="card-heading">
+            <h2 id="results-heading">Results</h2>
+            <span id="results-count" class="count"></span>
+          </div>
+          <p id="results-loading" role="status">Loading results...</p>
+          <p id="results-error" class="error" role="alert" hidden></p>
+          <div id="results-list" hidden>
+            <div class="result-row">
+              <span class="result-label">Height</span>
+              <span id="height-result" class="result-value">No recent height in system.</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Weight</span>
+              <span id="weight-result" class="result-value">No recent weight in system.</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Blood pressure</span>
+              <span id="blood-pressure-result" class="result-value">No recent blood pressure in system.</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Systolic</span>
+              <span id="systolic-result" class="result-value">No recent systolic in system.</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Diastolic</span>
+              <span id="diastolic-result" class="result-value">No recent diastolic in system.</span>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -300,6 +346,12 @@
           loadConditions(client, patientId)
             .then(showConditions)
             .catch(function () { showResourceError("conditions", "We couldn't load diagnoses."); });
+          loadImmunizations(client, patientId)
+            .then(showImmunizations)
+            .catch(function () { showResourceError("immunizations", "We couldn't load immunizations."); });
+          loadResults(client, patientId)
+            .then(showResults)
+            .catch(function () { showResourceError("results", "We couldn't load results."); });
         });
       })
       .catch(function (error) {
@@ -393,6 +445,20 @@
         return Promise.reject(new Error("The signed-in patient id is missing."));
       }
       return client.request("Condition?patient=" + encodeURIComponent(patientId) + "&clinical-status=active", { flat: true });
+    }
+
+    function loadImmunizations(client, patientId) {
+      if (!patientId) {
+        return Promise.reject(new Error("The signed-in patient id is missing."));
+      }
+      return client.request("Immunization?patient=" + encodeURIComponent(patientId) + "&_sort=-date&_count=100", { flat: true });
+    }
+
+    function loadResults(client, patientId) {
+      if (!patientId) {
+        return Promise.reject(new Error("The signed-in patient id is missing."));
+      }
+      return client.request("Observation?patient=" + encodeURIComponent(patientId) + "&category=vital-signs&_sort=-date&_count=100", { flat: true });
     }
 
     function getResources(response, resourceType) {
@@ -757,6 +823,181 @@
         list.appendChild(item);
       });
       list.hidden = false;
+    }
+
+    function showImmunizations(response) {
+      var immunizations = getResources(response, "Immunization");
+      document.getElementById("immunizations-loading").hidden = true;
+      document.getElementById("immunizations-count").textContent = immunizations.length + " listed";
+      if (!immunizations.length) {
+        document.getElementById("no-immunizations").hidden = false;
+        return;
+      }
+      var list = document.getElementById("immunizations-list");
+      immunizations.forEach(function (immunization) {
+        var item = document.createElement("li");
+        item.className = "list-item";
+        var title = document.createElement("div");
+        title.className = "item-title";
+        title.textContent = conceptDisplay(immunization.vaccineCode) || "Immunization name not recorded";
+        var detail = document.createElement("p");
+        detail.className = "item-detail";
+        var date = immunization.occurrenceDateTime || "";
+        var status = immunization.status ? immunization.status : "";
+        detail.textContent = [
+          date ? "Date " + date.slice(0, 10) : "",
+          status ? status.charAt(0).toUpperCase() + status.slice(1) : ""
+        ].filter(Boolean).join(" · ") || "Details not recorded";
+        item.appendChild(title);
+        item.appendChild(detail);
+        list.appendChild(item);
+      });
+      list.hidden = false;
+    }
+
+    function observationCode(observation) {
+      var code = observation.code || {};
+      var codings = Array.isArray(code.coding) ? code.coding : [];
+      var values = [code.text || ""];
+      codings.forEach(function (coding) {
+        values.push(coding.code || "");
+        values.push(coding.display || "");
+      });
+      return values.join(" ").toLowerCase();
+    }
+
+    function observationHasCode(observation, codes, names) {
+      var code = observationCode(observation);
+      var foundCode = codes.some(function (value) {
+        return code.indexOf(value) !== -1;
+      });
+      var foundName = names && names.some(function (value) {
+        return code.indexOf(value) !== -1;
+      });
+      return foundCode || !!foundName;
+    }
+
+    function formatObservationValue(observation) {
+      if (!observation) {
+        return null;
+      }
+      var quantity = observation.valueQuantity;
+      if (!quantity || quantity.value === undefined || quantity.value === null) {
+        return null;
+      }
+      var value = Number(quantity.value);
+      if (!isFinite(value)) {
+        return null;
+      }
+      var formatted = value.toFixed(2).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+      return formatted + (quantity.unit ? " " + quantity.unit : "");
+    }
+
+    function formatObservationDate(observation) {
+      var date = observation.effectiveDateTime ||
+        (observation.effectivePeriod && observation.effectivePeriod.start) ||
+        observation.issued || "";
+      return date ? date.slice(0, 10) : "";
+    }
+
+    function findLatestObservation(observations, codes, names) {
+      var matches = observations.filter(function (observation) {
+        return observationHasCode(observation, codes, names);
+      });
+      matches.sort(function (a, b) {
+        return (formatObservationDate(b) || "").localeCompare(formatObservationDate(a) || "");
+      });
+      return matches[0] || null;
+    }
+
+    function observationComponent(observation, codes, names) {
+      var components = Array.isArray(observation.component) ? observation.component : [];
+      for (var i = 0; i < components.length; i += 1) {
+        var component = components[i];
+        var marker = observationCode({ code: component.code });
+        var foundCode = codes.some(function (value) { return marker.indexOf(value) !== -1; });
+        var foundName = names.some(function (value) { return marker.indexOf(value) !== -1; });
+        if (foundCode || foundName) {
+          return formatObservationValue({ valueQuantity: component.valueQuantity });
+        }
+      }
+      return null;
+    }
+
+    function showResults(response) {
+      var observations = getResources(response, "Observation");
+      document.getElementById("results-loading").hidden = true;
+      document.getElementById("results-list").hidden = false;
+
+      var height = findLatestObservation(observations, ["8302-2"], ["body height", "height"]);
+      var weight = findLatestObservation(observations, ["29463-7"], ["body weight", "weight"]);
+      var bloodPressure = findLatestObservation(observations, ["85354-9", "55284-4"], ["blood pressure"]);
+
+      var systolic = null;
+      var diastolic = null;
+      var systolicObservation = null;
+      var diastolicObservation = null;
+      if (bloodPressure) {
+        systolic = observationComponent(bloodPressure, ["8480-6"], ["systolic"]);
+        diastolic = observationComponent(bloodPressure, ["8462-4"], ["diastolic"]);
+      }
+      if (!systolic) {
+        systolicObservation = findLatestObservation(observations, ["8480-6"], ["systolic"]);
+        systolic = systolicObservation ? formatObservationValue(systolicObservation) : null;
+      }
+      if (!diastolic) {
+        diastolicObservation = findLatestObservation(observations, ["8462-4"], ["diastolic"]);
+        diastolic = diastolicObservation ? formatObservationValue(diastolicObservation) : null;
+      }
+
+      setResultValue("height-result", formatObservationValue(height), "No recent height in system.", height);
+      setResultValue("weight-result", formatObservationValue(weight), "No recent weight in system.", weight);
+
+      var pressureText = systolic && diastolic
+        ? formatPressureValue(systolic) + "/" + formatPressureValue(diastolic) + " mmHg"
+        : "No recent blood pressure in system.";
+      setResultValue("blood-pressure-result", pressureText, "No recent blood pressure in system.", bloodPressure);
+      setResultValue(
+        "systolic-result",
+        systolic ? formatPressureValue(systolic) + " mmHg" : null,
+        "No recent systolic in system.",
+        systolicObservation || bloodPressure
+      );
+      setResultValue(
+        "diastolic-result",
+        diastolic ? formatPressureValue(diastolic) + " mmHg" : null,
+        "No recent diastolic in system.",
+        diastolicObservation || bloodPressure
+      );
+
+      var resultCount = (height ? 1 : 0) + (weight ? 1 : 0) + (systolic && diastolic ? 1 : 0);
+      document.getElementById("results-count").textContent = resultCount + " recent";
+    }
+
+    function setResultValue(elementId, value, missingText, observation) {
+      var element = document.getElementById(elementId);
+      if (!value) {
+        element.textContent = missingText;
+        return;
+      }
+      element.textContent = value;
+      if (observation) {
+        var dateText = formatObservationDate(observation);
+        if (dateText) {
+          var dateNode = document.createElement("span");
+          dateNode.className = "result-date";
+          dateNode.textContent = "Recorded " + dateText;
+          element.appendChild(dateNode);
+        }
+      }
+    }
+
+    function formatPressureValue(value) {
+      var numeric = parseFloat(value);
+      if (!isFinite(numeric)) {
+        return value;
+      }
+      return numeric.toFixed(2).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
     }
 
     // Reads code.text first, then coding.display, to get a readable allergy name.
