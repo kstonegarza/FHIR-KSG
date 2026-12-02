@@ -49,6 +49,9 @@
     .health-link-qr { width: fit-content; margin-top: 12px; padding: 8px; border: 1px solid #dce3e9; background: #fff; }
     .health-link-qr img, .health-link-qr canvas { display: block; max-width: 100%; }
     .health-link-action { margin-top: 10px; }
+    .health-link-option { margin-top: 10px; color: #526071; font-size: 12px; }
+    .health-link-option label { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+    .health-link-option input { margin-top: 4px; accent-color: #24547d; }
     .allergy-highlight { color: #b51f24; }
     .badge { padding: 1px 6px; border-radius: 10px; background: #fde9e9; color: #a51f24; font-size: 9px; font-weight: 600; }
     .penfast-prompt, .penfast-screen { margin-top: 14px; }
@@ -328,6 +331,13 @@
             <h2 id="health-link-heading">SMART Health Link</h2>
           </div>
           <p class="item-detail">Creates a link and QR code for an encrypted copy of your summary. The encrypted file is hosted by the public SMART Health Link demo service. Anyone with the link can view the health information, so share it privately. Use sample data only; do not use this demo with real patient information.</p>
+          <p class="item-detail">Saved PEN-FAST answers are excluded unless you explicitly select the option below.</p>
+          <p id="include-penfast-option" class="health-link-option" hidden>
+            <label>
+              <input id="include-penfast-in-link" type="checkbox">
+              Include my saved PEN-FAST answers and score for care-team review (not a diagnosis).
+            </label>
+          </p>
           <p class="health-link-action"><button id="create-health-link" class="button" type="button">Create health link</button></p>
           <p id="health-link-status" class="item-detail" role="status" aria-live="polite" hidden></p>
           <textarea id="health-link-value" class="health-link-value" aria-label="SMART Health Link to copy" readonly hidden></textarea>
@@ -499,6 +509,8 @@
       var allergies = getResources(response, "AllergyIntolerance");
       document.getElementById("allergies-loading").hidden = true;
       document.getElementById("allergies-count").textContent = allergies.length + " recorded";
+      document.getElementById("include-penfast-in-link").checked = false;
+      document.getElementById("include-penfast-option").hidden = true;
       var penicillinAllergies = allergies.filter(isPenicillinFamily);
       penicillinAllergyNames = penicillinAllergies.map(allergyName);
       var canUsePenfast = currentPatientCanUsePenfast && penicillinAllergies.length > 0;
@@ -543,6 +555,7 @@
       document.getElementById("penfast-result").hidden = true;
       if (isRetake) {
         document.getElementById("penfast-form").reset();
+        document.getElementById("include-penfast-in-link").checked = false;
         document.getElementById("penfast-copy-status").hidden = true;
         document.getElementById("penfast-save-status").hidden = true;
         currentPenfastResult = null;
@@ -587,7 +600,7 @@
       var needsReview = recent === "unsure" || severe === "unsure" || treated === "unsure";
       var score = needsReview
         ? null
-        : (recent === "yes" ? 2 : 0) + (severe === "yes" ? 2 : 0) + (treated === "yes" ? 1 : 0);
+        : calculatePenfastScore(result.answers);
       var answerNames = {
         yes: "Yes",
         no: "No",
@@ -634,6 +647,15 @@
       document.getElementById("penfast-close-save").textContent = isSaved ? "Close" : "Close and save";
       currentPenfastResult = result;
       currentPenfastResultIsSaved = isSaved;
+    }
+
+    function calculatePenfastScore(answers) {
+      if (answers.recent === "unsure" || answers.severe === "unsure" || answers.treated === "unsure") {
+        return null;
+      }
+      return (answers.recent === "yes" ? 2 : 0)
+        + (answers.severe === "yes" ? 2 : 0)
+        + (answers.treated === "yes" ? 1 : 0);
     }
 
     function setPenfastFormAnswers(answers) {
@@ -697,6 +719,7 @@
       completedDate.textContent = completedAt.toLocaleDateString();
       completedDate.dateTime = savedPenfastResult.completedAt;
       document.getElementById("penfast-completed").hidden = false;
+      document.getElementById("include-penfast-option").hidden = false;
     }
 
     function restoreSavedPenfastResult() {
@@ -1035,12 +1058,19 @@
     function createHealthLink() {
       var button = document.getElementById("create-health-link");
       var status = document.getElementById("health-link-status");
+      var includePenfast = document.getElementById("include-penfast-in-link").checked;
       button.disabled = true;
       status.hidden = false;
       status.textContent = "Loading your data and preparing the encrypted summary...";
 
       getHealthLinkData()
         .then(function (data) {
+          if (includePenfast) {
+            if (!savedPenfastResult || savedPenfastResult.patientId !== currentPatientId) {
+              throw new Error("The saved PEN-FAST result is not available for this patient.");
+            }
+            data.penfast = savedPenfastResult;
+          }
           var bundle = buildPatientSummaryBundle(data);
           return encryptHealthLinkFile(bundle).then(function (encryptedFile) {
             status.textContent = "Uploading the encrypted summary...";
@@ -1094,6 +1124,7 @@
       var references = {};
       references[resourceReferenceKey(data.patient)] = patientEntry.fullUrl;
       var documentEntries = [patientEntry];
+      var penfastEntry = null;
       resourceGroups.forEach(function (group) {
         group.entries = group.resources.map(function (resource) {
           var item = createDocumentEntry(resource);
@@ -1105,9 +1136,35 @@
           return item;
         });
       });
+      if (data.penfast) {
+        penfastEntry = createDocumentEntry(createPenfastQuestionnaireResponse(data.penfast, patientEntry.fullUrl));
+        documentEntries.push(penfastEntry);
+      }
       documentEntries.forEach(function (item) {
         rewriteDocumentReferences(item.resource, references);
       });
+
+      var sections = resourceGroups.map(function (group) {
+        var section = {
+          title: group.title,
+          code: { coding: [{ system: "http://loinc.org", code: group.code, display: group.title }] }
+        };
+        if (group.entries.length) {
+          section.entry = group.entries.map(function (item) {
+            return { reference: item.fullUrl };
+          });
+        } else {
+          section.emptyReason = { text: "No information available" };
+        }
+        return section;
+      });
+      if (penfastEntry) {
+        sections.push({
+          title: "PEN-FAST patient screening",
+          code: { text: "Patient-completed allergy questionnaire" },
+          entry: [{ reference: penfastEntry.fullUrl }]
+        });
+      }
 
       var composition = {
         resourceType: "Composition",
@@ -1118,20 +1175,7 @@
         date: new Date().toISOString(),
         author: [{ display: "Patient-generated summary" }],
         title: "International Patient Summary",
-        section: resourceGroups.map(function (group) {
-          var section = {
-            title: group.title,
-            code: { coding: [{ system: "http://loinc.org", code: group.code, display: group.title }] }
-          };
-          if (group.entries.length) {
-            section.entry = group.entries.map(function (item) {
-              return { reference: item.fullUrl };
-            });
-          } else {
-            section.emptyReason = { text: "No information available" };
-          }
-          return section;
-        })
+        section: sections
       };
       var compositionEntry = createDocumentEntry(composition);
 
@@ -1141,6 +1185,49 @@
         type: "document",
         timestamp: new Date().toISOString(),
         entry: [compositionEntry].concat(documentEntries)
+      };
+    }
+
+    function createPenfastQuestionnaireResponse(result, patientReference) {
+      var answers = result.answers;
+      var codedAnswers = {
+        yes: { system: "http://terminology.hl7.org/CodeSystem/v2-0136", code: "Y", display: "Yes" },
+        no: { system: "http://terminology.hl7.org/CodeSystem/v2-0136", code: "N", display: "No" },
+        unsure: { system: "http://terminology.hl7.org/CodeSystem/v3-NullFlavor", code: "UNK", display: "Not sure" }
+      };
+      var items = [
+        {
+          linkId: "recent",
+          text: "Did your reaction happen in the last 5 years?",
+          answer: [{ valueCoding: codedAnswers[answers.recent] }]
+        },
+        {
+          linkId: "severe",
+          text: "Did your reaction cause trouble breathing, fainting, swelling of your face, lips, tongue, or throat, or a severe skin or organ reaction?",
+          answer: [{ valueCoding: codedAnswers[answers.severe] }]
+        },
+        {
+          linkId: "treated",
+          text: "Did you need medicine or other care for the reaction?",
+          answer: [{ valueCoding: codedAnswers[answers.treated] }]
+        }
+      ];
+      var score = calculatePenfastScore(answers);
+      if (score !== null) {
+        items.push({
+          linkId: "score",
+          text: "PEN-FAST points for care-team review only; this is not a diagnosis.",
+          answer: [{ valueInteger: score }]
+        });
+      }
+      return {
+        resourceType: "QuestionnaireResponse",
+        id: createUuid(),
+        status: "completed",
+        subject: { reference: patientReference },
+        authored: result.completedAt,
+        source: { reference: patientReference },
+        item: items
       };
     }
 

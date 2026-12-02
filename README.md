@@ -16,7 +16,7 @@ A patient-facing SMART on FHIR app for GitHub Pages. Patients sign in through th
 
 Patients age 16 or older with a penicillin-family allergy on record can complete a patient-friendly PEN-FAST screen. The score and answers are for care-team review only. The screen does not diagnose an allergy, tell a patient to take penicillin, or change the allergy record.
 
-Answers are not sent to a provider. If patients choose **Close and save**, the latest answers stay in that browser tab's session storage and are cleared when they sign out or close the tab. Patients can also copy or print a summary to share with their care team. A provider-facing service is not configured yet.
+Answers are not shared automatically. If patients choose **Close and save**, the latest answers stay in that browser tab's session storage and are cleared when they sign out or close the tab. When creating a SMART Health Link, patients may explicitly opt in to include the saved answers as a FHIR `QuestionnaireResponse`; the score is included only when calculable and is labeled for care-team review, not diagnosis. The answers are never written back to the EHR. Patients can also copy or print a summary to share with their care team.
 
 The patient education is based on CDC information about reported penicillin allergies, allergy evaluation, and the role of penicillin in treatment:
 
