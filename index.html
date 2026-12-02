@@ -331,7 +331,7 @@
             <h2 id="health-link-heading">SMART Health Link</h2>
           </div>
           <p class="item-detail">Creates a link and QR code for an encrypted copy of your summary. The encrypted file is hosted by the public SMART Health Link demo service. Anyone with the link can view the health information, so share it privately. Use sample data only; do not use this demo with real patient information.</p>
-          <p class="item-detail">Saved PEN-FAST answers are excluded unless you explicitly select the option below.</p>
+          <p id="health-link-penfast-disclosure" class="item-detail" hidden>Saved PEN-FAST answers are excluded unless you explicitly select the option below.</p>
           <p id="include-penfast-option" class="health-link-option" hidden>
             <label>
               <input id="include-penfast-in-link" type="checkbox">
@@ -511,6 +511,7 @@
       document.getElementById("allergies-count").textContent = allergies.length + " recorded";
       document.getElementById("include-penfast-in-link").checked = false;
       document.getElementById("include-penfast-option").hidden = true;
+      document.getElementById("health-link-penfast-disclosure").hidden = true;
       var penicillinAllergies = allergies.filter(isPenicillinFamily);
       penicillinAllergyNames = penicillinAllergies.map(allergyName);
       var canUsePenfast = currentPatientCanUsePenfast && penicillinAllergies.length > 0;
@@ -719,6 +720,7 @@
       completedDate.textContent = completedAt.toLocaleDateString();
       completedDate.dateTime = savedPenfastResult.completedAt;
       document.getElementById("penfast-completed").hidden = false;
+      document.getElementById("health-link-penfast-disclosure").hidden = false;
       document.getElementById("include-penfast-option").hidden = false;
     }
 
@@ -1161,7 +1163,14 @@
       if (penfastEntry) {
         sections.push({
           title: "PEN-FAST patient screening",
-          code: { text: "Patient-completed allergy questionnaire" },
+          code: {
+            coding: [{
+              system: "http://loinc.org",
+              code: "74465-6",
+              display: "Questionnaire response Document"
+            }],
+            text: "Patient-completed allergy questionnaire"
+          },
           entry: [{ reference: penfastEntry.fullUrl }]
         });
       }
