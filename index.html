@@ -466,11 +466,15 @@
       return client.request("AllergyIntolerance?patient=" + encodeURIComponent(patientId), { flat: true });
     }
 
-    function loadMedications(client, patientId) {
+    function loadMedications(client, patientId, includeMedicationDetails) {
       if (!patientId) {
         return Promise.reject(new Error("The signed-in patient id is missing."));
       }
-      return client.request("MedicationRequest?patient=" + encodeURIComponent(patientId) + "&status=active", { flat: true });
+      var query = "MedicationRequest?patient=" + encodeURIComponent(patientId) + "&status=active";
+      if (includeMedicationDetails) {
+        query += "&_include=MedicationRequest:medication";
+      }
+      return client.request(query, { flat: true });
     }
 
     function loadConditions(client, patientId) {
@@ -1099,7 +1103,7 @@
         currentFhirClient.patient.read(),
         loadConditions(currentFhirClient, currentPatientId),
         loadAllergies(currentFhirClient, currentPatientId),
-        loadMedications(currentFhirClient, currentPatientId),
+        loadMedications(currentFhirClient, currentPatientId, true),
         loadImmunizations(currentFhirClient, currentPatientId),
         loadResults(currentFhirClient, currentPatientId)
       ]).then(function (resources) {
@@ -1108,6 +1112,7 @@
           conditions: getResources(resources[1], "Condition"),
           allergies: getResources(resources[2], "AllergyIntolerance"),
           medications: getResources(resources[3], "MedicationRequest"),
+          medicationResources: getResources(resources[3], "Medication"),
           immunizations: getResources(resources[4], "Immunization"),
           observations: getResources(resources[5], "Observation")
         };
@@ -1119,7 +1124,7 @@
       var resourceGroups = [
         { title: "Problems", code: "11450-4", resources: data.conditions },
         { title: "Allergies and intolerances", code: "48765-2", resources: data.allergies },
-        { title: "Medications", code: "10160-0", resources: data.medications },
+        { title: "Medications", code: "10160-0", resources: data.medications.concat(data.medicationResources || []) },
         { title: "Immunizations", code: "11369-6", resources: data.immunizations },
         { title: "Results", code: "30954-2", resources: data.observations }
       ];
@@ -1171,6 +1176,10 @@
             }],
             text: "Patient-completed allergy questionnaire"
           },
+          text: {
+            status: "additional",
+            div: createPenfastNarrative(data.penfast)
+          },
           entry: [{ reference: penfastEntry.fullUrl }]
         });
       }
@@ -1195,6 +1204,26 @@
         timestamp: new Date().toISOString(),
         entry: [compositionEntry].concat(documentEntries)
       };
+    }
+
+    function createPenfastNarrative(result) {
+      var answers = result.answers;
+      var answerLabels = {
+        yes: "Yes",
+        no: "No",
+        unsure: "Not sure"
+      };
+      var score = calculatePenfastScore(answers);
+      var scoreText = score === null
+        ? "Not calculated because one or more answers were not sure."
+        : score + " of 5.";
+      return '<div xmlns="http://www.w3.org/1999/xhtml">'
+        + "<p><strong>Did your reaction happen in the last 5 years?</strong> " + answerLabels[answers.recent] + "</p>"
+        + "<p><strong>Did your reaction cause trouble breathing, fainting, swelling of your face, lips, tongue, or throat, or a severe skin or organ reaction?</strong> " + answerLabels[answers.severe] + "</p>"
+        + "<p><strong>Did you need medicine or other care for the reaction?</strong> " + answerLabels[answers.treated] + "</p>"
+        + "<p><strong>PEN-FAST points:</strong> " + scoreText + "</p>"
+        + "<p>For care-team review only; this is not a diagnosis.</p>"
+        + "</div>";
     }
 
     function createPenfastQuestionnaireResponse(result, patientReference) {
