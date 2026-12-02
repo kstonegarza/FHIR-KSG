@@ -1122,11 +1122,11 @@
     function buildPatientSummaryBundle(data) {
       var patientEntry = createDocumentEntry(data.patient);
       var resourceGroups = [
-        { title: "Problems", code: "11450-4", resources: data.conditions },
-        { title: "Allergies and intolerances", code: "48765-2", resources: data.allergies },
-        { title: "Medications", code: "10160-0", resources: data.medications.concat(data.medicationResources || []) },
-        { title: "Immunizations", code: "11369-6", resources: data.immunizations },
-        { title: "Results", code: "30954-2", resources: data.observations }
+        { title: "Problems", code: "11450-4", emptyMessage: "No active diagnoses or conditions are recorded.", resources: data.conditions },
+        { title: "Allergies and intolerances", code: "48765-2", emptyMessage: "No allergy or intolerance records are available.", resources: data.allergies },
+        { title: "Medications", code: "10160-0", emptyMessage: "No active medications are recorded.", resources: data.medications.concat(data.medicationResources || []) },
+        { title: "Immunizations", code: "11369-6", emptyMessage: "No immunization records are available.", resources: data.immunizations },
+        { title: "Results", code: "30954-2", emptyMessage: "No vital-sign observations are recorded.", resources: data.observations }
       ];
       var references = {};
       references[resourceReferenceKey(data.patient)] = patientEntry.fullUrl;
@@ -1161,7 +1161,11 @@
             return { reference: item.fullUrl };
           });
         } else {
-          section.emptyReason = { text: "No information available" };
+          section.emptyReason = { text: group.emptyMessage };
+          section.text = {
+            status: "generated",
+            div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>' + group.emptyMessage + "</p></div>"
+          };
         }
         return section;
       });
