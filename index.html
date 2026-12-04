@@ -622,7 +622,7 @@
       document.getElementById("penfast-result").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    // Shows the answers, score, and next-step message for a new or saved result.
+    // Shows the answers, hides unavailable scoring details, and gives every applicable care-team message.
     function renderPenfastResult(result, isSaved) {
       var answers = result.answers;
       var calculation = calculatePenfastScore(answers);
@@ -641,7 +641,9 @@
       document.getElementById("penfast-summary-organ").textContent = answerNames[answers.organ];
       document.getElementById("penfast-summary-treated").textContent = answerNames[answers.treated];
       document.getElementById("penfast-result-score").textContent = penfastScoreLine(calculation);
-      document.getElementById("penfast-summary-counted-as-yes").textContent = penfastCountedAsYesLine(answers, calculation);
+      var countedAsYesLine = penfastCountedAsYesLine(calculation);
+      document.getElementById("penfast-summary-counted-as-yes").textContent = countedAsYesLine;
+      document.getElementById("penfast-summary-counted-as-yes").hidden = !countedAsYesLine;
       document.getElementById("penfast-summary-patient").textContent = summaryPatientDetails();
       var completedDate = new Date(result.completedAt).toLocaleDateString();
       document.getElementById("penfast-summary-date").textContent = "Completed: " + completedDate;
@@ -651,9 +653,15 @@
       var message = document.getElementById("penfast-result-message");
       if (answers.anaphylaxis === "yes" || answers.scar === "yes" || answers.organ === "yes" || answers.organ === "unsure") {
         heading.textContent = "Please talk with your care team";
-        message.textContent = answers.organ === "yes" || answers.organ === "unsure"
-          ? "Your answer may mean the reaction affected your blood, kidneys, or liver. Please talk with your care team. Do not take penicillin to test it."
-          : "Your answers include a serious reaction. An allergy expert may need to review it. Do not take penicillin to test it.";
+        var messages = [];
+        if (answers.anaphylaxis === "yes" || answers.scar === "yes") {
+          messages.push("Your answers include a serious reaction. An allergy expert may need to review it.");
+        }
+        if (answers.organ === "yes" || answers.organ === "unsure") {
+          messages.push("Your answer may mean the reaction affected your blood, kidneys, or liver.");
+        }
+        messages.push("Do not take penicillin to test it.");
+        message.textContent = messages.join(" ");
       } else if (score === null) {
         heading.textContent = "Your care team can help review your answers";
         message.textContent = "One answer about a serious reaction was not sure. Your care team can ask you more about what happened.";
@@ -675,7 +683,7 @@
       currentPenfastResultIsSaved = isSaved;
     }
 
-    // Reads four answers, applies PEN-FAST points, and supplies the score shown to the student and care team.
+    // Scores the four PEN-FAST answers; organ involvement never changes the score or is assigned a risk category.
     function calculatePenfastScore(answers) {
       var severe = answers.anaphylaxis === "yes" || answers.scar === "yes"
         ? "yes"
@@ -693,9 +701,12 @@
         countedAsYes.push("treated");
       }
       var score = recentPoints + (severe === "yes" ? 2 : 0) + treatedPoints;
+      var risk = answers.organ === "yes" || answers.organ === "unsure"
+        ? null
+        : (score < 3 ? "low" : "moderate-high");
       return {
         score: score,
-        risk: score < 3 ? "low" : "moderate-high",
+        risk: risk,
         countedAsYes: countedAsYes
       };
     }
@@ -707,11 +718,12 @@
         : "Score for your care team: not calculated (severe reaction answer was not sure)";
     }
 
-    // Explains in patient words which not-sure answers were treated as yes.
-    function penfastCountedAsYesLine(answers, calculation) {
-      var countedAsYes = calculation
-        ? calculation.countedAsYes
-        : ["recent", "treated"].filter(function (name) { return answers[name] === "unsure"; });
+    // Explains which not-sure answers counted as yes only when a score was calculated.
+    function penfastCountedAsYesLine(calculation) {
+      if (!calculation) {
+        return "";
+      }
+      var countedAsYes = calculation.countedAsYes;
       var patientWords = {
         recent: "reaction in the last 5 years",
         treated: "needed medicine or other care"
@@ -864,9 +876,9 @@
       return "Patient: " + name + " | Date of birth: " + birthDate + " | Patient ID: " + patientId;
     }
 
-    // Builds the same patient-friendly text for copying and printing.
+    // Builds the patient-friendly copy and print text without empty scoring lines.
     function buildPenfastSummaryText(answers, answerNames, calculation, completedDate) {
-      return [
+      var summaryLines = [
         "Second Look PEN-FAST screening summary",
         summaryPatientDetails(),
         "Completed: " + completedDate,
@@ -876,10 +888,14 @@
         "Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay? " + answerNames[answers.scar],
         "Did a doctor say the reaction affected your blood, kidneys, or liver? " + answerNames[answers.organ],
         "Did you need medicine or other care for the reaction? " + answerNames[answers.treated],
-        penfastScoreLine(calculation),
-        penfastCountedAsYesLine(answers, calculation),
-        "This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record."
-      ].join("\n");
+        penfastScoreLine(calculation)
+      ];
+      var countedAsYesLine = penfastCountedAsYesLine(calculation);
+      if (countedAsYesLine) {
+        summaryLines.push(countedAsYesLine);
+      }
+      summaryLines.push("This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record.");
+      return summaryLines.join("\n");
     }
 
     function copyPenfastSummary() {
@@ -1287,7 +1303,7 @@
       };
     }
 
-    // Builds the care-team narrative with answers, score, and the not-sure scoring explanation.
+    // Builds the clinician narrative with risk applicability and only the scoring details that exist.
     function createPenfastNarrative(result) {
       var answers = result.answers;
       var answerLabels = {
@@ -1296,21 +1312,25 @@
         unsure: "Not sure"
       };
       var calculation = calculatePenfastScore(answers);
-      var riskText = calculation ? calculation.risk : "Not calculated";
+      var riskText = calculation
+        ? (calculation.risk || "Not applicable (organ involvement reported)")
+        : "Not calculated";
+      var countedAsYesLine = penfastCountedAsYesLine(calculation);
       return '<div xmlns="http://www.w3.org/1999/xhtml">'
         + "<p><strong>Did your reaction happen in the last 5 years?</strong> " + answerLabels[answers.recent] + "</p>"
         + "<p><strong>Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat?</strong> " + answerLabels[answers.anaphylaxis] + "</p>"
         + "<p><strong>Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay?</strong> " + answerLabels[answers.scar] + "</p>"
         + "<p><strong>Did a doctor say the reaction affected your blood, kidneys, or liver?</strong> " + answerLabels[answers.organ] + "</p>"
+        + "<p>(Not scored. PEN-FAST was not validated in these reactions.)</p>"
         + "<p><strong>Did you need medicine or other care for the reaction?</strong> " + answerLabels[answers.treated] + "</p>"
         + "<p><strong>" + penfastScoreLine(calculation) + "</strong></p>"
-        + "<p>" + penfastCountedAsYesLine(answers, calculation) + "</p>"
+        + (countedAsYesLine ? "<p>" + countedAsYesLine + "</p>" : "")
         + "<p><strong>Risk:</strong> " + riskText + "</p>"
         + "<p>For care-team review only; this is not a diagnosis.</p>"
         + "</div>";
     }
 
-    // Creates the care-team response with all five answers, score when known, and risk unless 2c was positive or unsure.
+    // Creates the care-team response with all answers, adding risk only when the score calculation provides one.
     function createPenfastQuestionnaireResponse(result, patientReference) {
       var answers = result.answers;
       var calculation = calculatePenfastScore(answers);
@@ -1352,7 +1372,7 @@
           text: "PEN-FAST score for care-team review only; this is not a diagnosis.",
           answer: [{ valueInteger: calculation.score }]
         });
-        if (answers.organ !== "yes" && answers.organ !== "unsure") {
+        if (calculation.risk) {
           items.push({
             linkId: "risk",
             text: "PEN-FAST risk category for care-team review.",
