@@ -186,9 +186,9 @@
               <label><input type="radio" name="recent" value="unsure"> Not sure</label>
             </div>
           </fieldset>
-          <fieldset class="penfast-question">
+          <fieldset class="penfast-question" aria-describedby="penfast-help-anaphylaxis">
             <legend>2a. Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat?</legend>
-            <p class="penfast-question-help">Hives or itchy welts alone don't count here.</p>
+            <p id="penfast-help-anaphylaxis" class="penfast-question-help">Hives or itchy welts alone don't count here.</p>
             <div class="penfast-options">
               <label><input type="radio" name="anaphylaxis" value="yes" required> Yes</label>
               <label><input type="radio" name="anaphylaxis" value="no"> No</label>
@@ -203,9 +203,18 @@
               <label><input type="radio" name="scar" value="unsure"> Not sure</label>
             </div>
           </fieldset>
-          <fieldset class="penfast-question">
+          <fieldset class="penfast-question" aria-describedby="penfast-help-organ">
+            <legend>2c. Did a doctor say the reaction affected your blood, kidneys, or liver?</legend>
+            <p id="penfast-help-organ" class="penfast-question-help">For example, low blood counts, kidney problems, or liver problems caused by the medicine.</p>
+            <div class="penfast-options">
+              <label><input type="radio" name="organ" value="yes" required> Yes</label>
+              <label><input type="radio" name="organ" value="no"> No</label>
+              <label><input type="radio" name="organ" value="unsure"> Not sure</label>
+            </div>
+          </fieldset>
+          <fieldset class="penfast-question" aria-describedby="penfast-help-treated">
             <legend>3. Did you need medicine or other care for the reaction?</legend>
-            <p class="penfast-question-help">Don't count just stopping the penicillin or switching to a different antibiotic.</p>
+            <p id="penfast-help-treated" class="penfast-question-help">Don't count just stopping the penicillin or switching to a different antibiotic.</p>
             <div class="penfast-options">
               <label><input type="radio" name="treated" value="yes" required> Yes</label>
               <label><input type="radio" name="treated" value="no"> No</label>
@@ -230,9 +239,11 @@
               <li>Did your reaction happen in the last 5 years? <span id="penfast-summary-recent"></span></li>
               <li>Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat? <span id="penfast-summary-anaphylaxis"></span></li>
               <li>Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay? <span id="penfast-summary-scar"></span></li>
+              <li>Did a doctor say the reaction affected your blood, kidneys, or liver? <span id="penfast-summary-organ"></span></li>
               <li>Did you need medicine or other care for the reaction? <span id="penfast-summary-treated"></span></li>
             </ul>
             <p id="penfast-result-score"></p>
+            <p id="penfast-summary-counted-as-yes"></p>
             <p class="summary-warning">This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record.</p>
           </div>
           <div class="penfast-actions">
@@ -592,7 +603,7 @@
       currentPenfastResultIsSaved = false;
     }
 
-    // Reads the four required form answers and shows the student their completed review.
+    // Collects the answers and shows the student their completed review.
     function showPenfastResults(event) {
       event.preventDefault();
       var formData = new FormData(event.currentTarget);
@@ -601,6 +612,7 @@
           recent: formData.get("recent"),
           anaphylaxis: formData.get("anaphylaxis"),
           scar: formData.get("scar"),
+          organ: formData.get("organ"),
           treated: formData.get("treated")
         },
         completedAt: new Date().toISOString()
@@ -610,7 +622,7 @@
       document.getElementById("penfast-result").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    // Reads saved or new answers, scores them once, and shows the result message, score, and answers to the student.
+    // Shows the answers, score, and next-step message for a new or saved result.
     function renderPenfastResult(result, isSaved) {
       var answers = result.answers;
       var calculation = calculatePenfastScore(answers);
@@ -626,10 +638,10 @@
       document.getElementById("penfast-summary-recent").textContent = answerNames[answers.recent];
       document.getElementById("penfast-summary-anaphylaxis").textContent = answerNames[answers.anaphylaxis];
       document.getElementById("penfast-summary-scar").textContent = answerNames[answers.scar];
+      document.getElementById("penfast-summary-organ").textContent = answerNames[answers.organ];
       document.getElementById("penfast-summary-treated").textContent = answerNames[answers.treated];
-      document.getElementById("penfast-result-score").textContent = calculation
-        ? "PEN-FAST score: " + calculation.score
-        : "PEN-FAST score: Not calculated: severe reaction item unknown";
+      document.getElementById("penfast-result-score").textContent = penfastScoreLine(calculation);
+      document.getElementById("penfast-summary-counted-as-yes").textContent = penfastCountedAsYesLine(answers, calculation);
       document.getElementById("penfast-summary-patient").textContent = summaryPatientDetails();
       var completedDate = new Date(result.completedAt).toLocaleDateString();
       document.getElementById("penfast-summary-date").textContent = "Completed: " + completedDate;
@@ -637,9 +649,11 @@
 
       var heading = document.getElementById("penfast-result-heading");
       var message = document.getElementById("penfast-result-message");
-      if (answers.anaphylaxis === "yes" || answers.scar === "yes") {
+      if (answers.anaphylaxis === "yes" || answers.scar === "yes" || answers.organ === "yes" || answers.organ === "unsure") {
         heading.textContent = "Please talk with your care team";
-        message.textContent = "Your answers include a serious reaction. An allergy expert may need to review it. Do not take penicillin to test it.";
+        message.textContent = answers.organ === "yes" || answers.organ === "unsure"
+          ? "Your answer may mean the reaction affected your blood, kidneys, or liver. Please talk with your care team. Do not take penicillin to test it."
+          : "Your answers include a serious reaction. An allergy expert may need to review it. Do not take penicillin to test it.";
       } else if (score === null) {
         heading.textContent = "Your care team can help review your answers";
         message.textContent = "One answer about a serious reaction was not sure. Your care team can ask you more about what happened.";
@@ -686,9 +700,31 @@
       };
     }
 
-    // Reads saved answers and puts the matching four choices back into the form for the student to review.
+    // Gives the score label used consistently in the screen, copy, print, and narrative.
+    function penfastScoreLine(calculation) {
+      return calculation
+        ? "Score for your care team (not a diagnosis): " + calculation.score + " of 5"
+        : "Score for your care team: not calculated (severe reaction answer was not sure)";
+    }
+
+    // Explains in patient words which not-sure answers were treated as yes.
+    function penfastCountedAsYesLine(answers, calculation) {
+      var countedAsYes = calculation
+        ? calculation.countedAsYes
+        : ["recent", "treated"].filter(function (name) { return answers[name] === "unsure"; });
+      var patientWords = {
+        recent: "reaction in the last 5 years",
+        treated: "needed medicine or other care"
+      };
+      var countedWords = countedAsYes.map(function (answer) {
+        return patientWords[answer];
+      });
+      return "Answers counted as yes because you were not sure: " + (countedWords.length ? countedWords.join(" and ") : "none");
+    }
+
+    // Restores all five answers so the student can review or change a saved result.
     function setPenfastFormAnswers(answers) {
-      ["recent", "anaphylaxis", "scar", "treated"].forEach(function (name) {
+      ["recent", "anaphylaxis", "scar", "organ", "treated"].forEach(function (name) {
         var option = document.querySelector('input[name="' + name + '"][value="' + answers[name] + '"]');
         if (option) {
           option.checked = true;
@@ -752,7 +788,7 @@
       document.getElementById("include-penfast-option").hidden = false;
     }
 
-    // Reads this patient's saved result and ignores it if any of the four current answers are missing.
+    // Restores a saved result only when all five answers are present and valid.
     function restoreSavedPenfastResult() {
       if (!penfastResultStorageKey) {
         return;
@@ -776,7 +812,7 @@
         return;
       }
       if (result && typeof result === "object"
-        && (!result.answers || ["recent", "anaphylaxis", "scar", "treated"].some(function (name) {
+        && (!result.answers || ["recent", "anaphylaxis", "scar", "organ", "treated"].some(function (name) {
           return ["yes", "no", "unsure"].indexOf(result.answers[name]) === -1;
         }))) {
         savedPenfastResult = null;
@@ -794,7 +830,7 @@
       document.getElementById("penfast-prompt").hidden = true;
     }
 
-    // Reads a stored result and accepts only all four current answers for this patient.
+    // Accepts saved results only for this patient when all five answers and the date are valid.
     function isValidSavedPenfastResult(result) {
       var validAnswers = ["yes", "no", "unsure"];
       return result
@@ -804,6 +840,7 @@
         && validAnswers.indexOf(result.answers.recent) !== -1
         && validAnswers.indexOf(result.answers.anaphylaxis) !== -1
         && validAnswers.indexOf(result.answers.scar) !== -1
+        && validAnswers.indexOf(result.answers.organ) !== -1
         && validAnswers.indexOf(result.answers.treated) !== -1
         && typeof result.completedAt === "string"
         && !isNaN(Date.parse(result.completedAt));
@@ -827,11 +864,8 @@
       return "Patient: " + name + " | Date of birth: " + birthDate + " | Patient ID: " + patientId;
     }
 
-    // Reads four answers and the score, then makes a copy/print summary without risk guidance for the student.
+    // Builds the same patient-friendly text for copying and printing.
     function buildPenfastSummaryText(answers, answerNames, calculation, completedDate) {
-      var scoreText = calculation
-        ? "PEN-FAST score: " + calculation.score
-        : "PEN-FAST score: Not calculated: severe reaction item unknown";
       return [
         "Second Look PEN-FAST screening summary",
         summaryPatientDetails(),
@@ -840,8 +874,10 @@
         "Did your reaction happen in the last 5 years? " + answerNames[answers.recent],
         "Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat? " + answerNames[answers.anaphylaxis],
         "Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay? " + answerNames[answers.scar],
+        "Did a doctor say the reaction affected your blood, kidneys, or liver? " + answerNames[answers.organ],
         "Did you need medicine or other care for the reaction? " + answerNames[answers.treated],
-        scoreText,
+        penfastScoreLine(calculation),
+        penfastCountedAsYesLine(answers, calculation),
         "This screen cannot tell if you are allergic. Do not take penicillin to test it. Your care team must review your answers before changing your record."
       ].join("\n");
     }
@@ -1251,7 +1287,7 @@
       };
     }
 
-    // Reads the four answers and score details, then builds the care-team narrative for the FHIR response.
+    // Builds the care-team narrative with answers, score, and the not-sure scoring explanation.
     function createPenfastNarrative(result) {
       var answers = result.answers;
       var answerLabels = {
@@ -1260,22 +1296,21 @@
         unsure: "Not sure"
       };
       var calculation = calculatePenfastScore(answers);
-      var scoreText = calculation
-        ? String(calculation.score)
-        : "Not calculated: severe reaction item unknown";
       var riskText = calculation ? calculation.risk : "Not calculated";
       return '<div xmlns="http://www.w3.org/1999/xhtml">'
         + "<p><strong>Did your reaction happen in the last 5 years?</strong> " + answerLabels[answers.recent] + "</p>"
         + "<p><strong>Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat?</strong> " + answerLabels[answers.anaphylaxis] + "</p>"
         + "<p><strong>Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay?</strong> " + answerLabels[answers.scar] + "</p>"
+        + "<p><strong>Did a doctor say the reaction affected your blood, kidneys, or liver?</strong> " + answerLabels[answers.organ] + "</p>"
         + "<p><strong>Did you need medicine or other care for the reaction?</strong> " + answerLabels[answers.treated] + "</p>"
-        + "<p><strong>PEN-FAST score:</strong> " + scoreText + "</p>"
+        + "<p><strong>" + penfastScoreLine(calculation) + "</strong></p>"
+        + "<p>" + penfastCountedAsYesLine(answers, calculation) + "</p>"
         + "<p><strong>Risk:</strong> " + riskText + "</p>"
         + "<p>For care-team review only; this is not a diagnosis.</p>"
         + "</div>";
     }
 
-    // Reads the four answers, adds score and risk only when known, and returns the care-team QuestionnaireResponse.
+    // Creates the care-team response with all five answers, score when known, and risk unless 2c was positive or unsure.
     function createPenfastQuestionnaireResponse(result, patientReference) {
       var answers = result.answers;
       var calculation = calculatePenfastScore(answers);
@@ -1301,6 +1336,11 @@
           answer: [{ valueCoding: codedAnswers[answers.scar] }]
         },
         {
+          linkId: "organ",
+          text: "Did a doctor say the reaction affected your blood, kidneys, or liver?",
+          answer: [{ valueCoding: codedAnswers[answers.organ] }]
+        },
+        {
           linkId: "treated",
           text: "Did you need medicine or other care for the reaction?",
           answer: [{ valueCoding: codedAnswers[answers.treated] }]
@@ -1312,11 +1352,13 @@
           text: "PEN-FAST score for care-team review only; this is not a diagnosis.",
           answer: [{ valueInteger: calculation.score }]
         });
-        items.push({
-          linkId: "risk",
-          text: "PEN-FAST risk category for care-team review.",
-          answer: [{ valueString: calculation.risk }]
-        });
+        if (answers.organ !== "yes" && answers.organ !== "unsure") {
+          items.push({
+            linkId: "risk",
+            text: "PEN-FAST risk category for care-team review.",
+            answer: [{ valueString: calculation.risk }]
+          });
+        }
       }
       return {
         resourceType: "QuestionnaireResponse",
