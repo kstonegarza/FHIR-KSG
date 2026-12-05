@@ -1264,14 +1264,14 @@
       });
       if (penfastEntry) {
         sections.push({
-          title: "PEN-FAST patient screening",
+          title: "PEN-FAST screening summary",
           code: {
             coding: [{
               system: "http://loinc.org",
               code: "74465-6",
-              display: "Questionnaire response Document"
+              display: "PEN-FAST screening summary"
             }],
-            text: "Patient-completed allergy questionnaire"
+            text: "Patient-completed penicillin allergy screening"
           },
           text: {
             status: "additional",
@@ -1317,6 +1317,8 @@
         : "Not calculated";
       var countedAsYesLine = penfastCountedAsYesLine(calculation);
       return '<div xmlns="http://www.w3.org/1999/xhtml">'
+        + "<h3>PEN-FAST screening summary</h3>"
+        + "<p>Patient-completed penicillin allergy screening for care-team review. This is not a diagnosis.</p>"
         + "<p><strong>Did your reaction happen in the last 5 years?</strong> " + answerLabels[answers.recent] + "</p>"
         + "<p><strong>Did your reaction cause trouble breathing, fainting, or swelling of your face, lips, tongue, or throat?</strong> " + answerLabels[answers.anaphylaxis] + "</p>"
         + "<p><strong>Did you have blisters, peeling skin, sores in your mouth or eyes, or a widespread rash with fever that needed a hospital stay?</strong> " + answerLabels[answers.scar] + "</p>"
