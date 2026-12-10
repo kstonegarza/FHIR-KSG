@@ -512,12 +512,14 @@
         loadMedications(client, patientId).then(function (response) {
           return { response: response, error: "" };
         }).catch(function () {
-          return { response: null, error: "We couldn't load MedicationRequest medications." };
+          console.warn("MedicationRequest search failed.");
+          return { response: null, error: "MedicationRequest" };
         }),
         loadMedicationStatements(client, patientId).then(function (response) {
           return { response: response, error: "" };
         }).catch(function () {
-          return { response: null, error: "We couldn't load MedicationStatement medications." };
+          console.warn("MedicationStatement search failed.");
+          return { response: null, error: "MedicationStatement" };
         })
       ]).then(function (results) {
         return {
@@ -967,7 +969,9 @@
       var error = document.getElementById("medications-error");
       if (data.errors.length) {
         error.hidden = false;
-        error.textContent = data.errors.join(" ");
+        error.textContent = data.errors.length === 2
+          ? "We couldn't load your medications. Please try again later."
+          : "Some of your medications couldn't be loaded, so this list may be incomplete.";
       } else {
         error.hidden = true;
       }
@@ -1230,7 +1234,9 @@
           });
         })
         .catch(function (error) {
-          status.textContent = "We couldn't create the health link. " + (error.message || String(error));
+          status.textContent = error.healthLinkMedicationFailure
+            ? error.message
+            : "We couldn't create the health link. " + (error.message || String(error));
         })
         .then(function () {
           button.disabled = false;
@@ -1242,25 +1248,31 @@
       if (!currentFhirClient || !currentPatientId) {
         return Promise.reject(new Error("Please sign in again before creating a health link."));
       }
-      return Promise.all([
-        currentFhirClient.patient.read(),
-        loadConditions(currentFhirClient, currentPatientId),
-        loadAllergies(currentFhirClient, currentPatientId),
-        loadMedications(currentFhirClient, currentPatientId, true),
-        loadMedicationStatements(currentFhirClient, currentPatientId).catch(function () { return null; }),
-        loadImmunizations(currentFhirClient, currentPatientId),
-        loadResults(currentFhirClient, currentPatientId)
-      ]).then(function (resources) {
-        return {
-          patient: resources[0],
-          conditions: getResources(resources[1], "Condition"),
-          allergies: getResources(resources[2], "AllergyIntolerance"),
-          medications: getResources(resources[3], "MedicationRequest"),
-          medicationResources: getResources(resources[3], "Medication"),
-          medicationStatements: getResources(resources[4], "MedicationStatement"),
-          immunizations: getResources(resources[5], "Immunization"),
-          observations: getResources(resources[6], "Observation")
-        };
+      return loadMedicationStatements(currentFhirClient, currentPatientId).catch(function () {
+        console.warn("MedicationStatement search failed while creating the health link.");
+        var error = new Error("We couldn't load all of your medications, so the health link was not created. Please try again.");
+        error.healthLinkMedicationFailure = true;
+        throw error;
+      }).then(function (medicationStatementResponse) {
+        return Promise.all([
+          currentFhirClient.patient.read(),
+          loadConditions(currentFhirClient, currentPatientId),
+          loadAllergies(currentFhirClient, currentPatientId),
+          loadMedications(currentFhirClient, currentPatientId, true),
+          loadImmunizations(currentFhirClient, currentPatientId),
+          loadResults(currentFhirClient, currentPatientId)
+        ]).then(function (resources) {
+          return {
+            patient: resources[0],
+            conditions: getResources(resources[1], "Condition"),
+            allergies: getResources(resources[2], "AllergyIntolerance"),
+            medications: getResources(resources[3], "MedicationRequest"),
+            medicationResources: getResources(resources[3], "Medication"),
+            medicationStatements: getResources(medicationStatementResponse, "MedicationStatement"),
+            immunizations: getResources(resources[4], "Immunization"),
+            observations: getResources(resources[5], "Observation")
+          };
+        });
       });
     }
 

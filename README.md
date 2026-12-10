@@ -73,8 +73,8 @@ All test patients are synthetic. I created them and loaded them into the public 
 | --- | --- | --- |
 | Patient | `client.patient.read()` | Name, birth date and MR-type identifier in the patient band. `birthDate` decides whether the PEN-FAST screen is offered (18 or older). |
 | AllergyIntolerance | `AllergyIntolerance?patient={id}` | Allergy card. Each allergy's code text and display are matched against penicillin-family drug names; a match shows the PEN-FAST prompt. |
-| MedicationRequest | `MedicationRequest?patient={id}&status=active` (adds `&_include=MedicationRequest:medication` for the health link) | Active medications card and health link Medications section. |
-| MedicationStatement | `MedicationStatement?patient={id}&status=active` | Active medication statements card and health link Medications section. |
+| MedicationRequest | `MedicationRequest?patient={id}&status=active` (adds `&_include=MedicationRequest:medication` for the health link) | Medications card and health link Medications section. |
+| MedicationStatement | `MedicationStatement?patient={id}&status=active` | Medications card, combined with MedicationRequest results, and the health link Medications section. |
 | Condition | `Condition?patient={id}&clinical-status=active` | Diagnoses card and health link Problems section. |
 | Immunization | `Immunization?patient={id}&_sort=-date&_count=100` | Immunizations card and health link section. |
 | Observation | `Observation?patient={id}&category=vital-signs&_sort=-date&_count=100` | Results card and health link Results section. |
@@ -105,6 +105,7 @@ Note: before sign-in, `launch.html` looks up the chosen patient's name on the op
 
 - Each card shows a loading message, then the data, an empty state, or an error. A failed search says "We couldn't load …" for that card only.
 - Empty states describe what was returned, not a clinical conclusion. An empty allergy search shows "No allergy on record." It never shows "no known allergies," because missing records do not mean the patient has no allergies.
+- The Medications card combines two searches. If one fails, it says "Some of your medications couldn't be loaded, so this list may be incomplete" instead of showing a short list as if it were complete. It shows "No active medications are recorded" only when both searches succeed and find nothing.
 - Missing fields show "Not recorded" (for example "Reaction not recorded" or "Directions not recorded") instead of being left blank.
 - Health link sections with no data carry a FHIR `emptyReason` and a sentence saying no records are available.
 - The PEN-FAST result gives the patient a next step, not a verdict. The score is labeled "Score for your care team (not a diagnosis)," and a line shows which "Not sure" answers were counted as yes. If the severe-reaction answer is "Not sure," the score is not calculated. Reactions affecting the blood, kidneys or liver are asked about but not scored, because PEN-FAST was not validated for them.
