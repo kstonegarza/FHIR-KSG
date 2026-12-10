@@ -21,7 +21,7 @@ Steps:
 1. Open the first URL above. Allow pop-ups for the site if the browser asks.
 2. Choose **Sign in with your health record**. The SMART Health IT patient browser opens in a new window.
 3. Search the patient browser for one of the test patients below by name, select them, and use the patient browser's submit button. For a first run, use **Penny Testpatient**.
-4. The sandbox signs in as that patient and returns to `index.html`.
+4. The sandbox shows **Authorize App Launch** with the permissions Second Look requested. Choose **Approve**. The browser returns to `index.html`.
 
 A successful launch shows **My record** with the patient's name, date of birth and record number, then cards for Allergies, Medications, Diagnoses, Immunizations and Results. For a patient 18 or older with a penicillin-family allergy, a **Penicillin allergy review** card appears above the record. **Sign out** clears the session; sign out before choosing another patient.
 
@@ -43,7 +43,7 @@ These synthetic patients were loaded into the SMART Health IT R4 sandbox for thi
 | Ava Chen | `5083545` | 2019-05-21 | Amoxicillin, childhood rash | Under 18: the allergy is highlighted but no PEN-FAST prompt appears. |
 | Robert Okafor | `5083557` | 1958-11-30 | Penicillin, marked inactive and refuted (delabeled in 2025) | Allergy shows 'Removed after testing'; no PEN-FAST prompt. |
 
-All test patients carry the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system. The source bundle is [`test-data/penicillin-cohort-v3-bundle.json`](test-data/penicillin-cohort-v3-bundle.json).
+All test patients are synthetic. I created them and loaded them into the public SMART Health IT R4 sandbox, where anyone can select them in the patient browser. Each carries the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system.
 
 ## Requirement 1: Working app and clear purpose
 
@@ -155,7 +155,6 @@ Display limitations:
 | `launch.html` | Sign-in page, patient picker and `FHIR.oauth2.authorize()`. |
 | `index.html` | Redirect target, `FHIR.oauth2.ready()`, record view, PEN-FAST screen and SMART Health Link. |
 | `health.html` | Static hosting smoke check. |
-| `test-data/penicillin-cohort-v3-bundle.json` | FHIR transaction Bundle of the 11 synthetic test patients loaded into the sandbox. |
 | `prompts/` | Prompts I wrote to direct an AI coding assistant during development. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 
