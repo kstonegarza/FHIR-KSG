@@ -41,9 +41,9 @@ These synthetic patients were loaded into the SMART Health IT R4 sandbox for thi
 | Tyler Whitman | `5083629` | 2008-03-02 | Penicillin V, serum sickness-like reaction in 2020 | Just turned 18, so the prompt appears. |
 | Linda Park | `5083569` | 1990-02-17 | Amoxicillin, GI intolerance (nausea, diarrhea) | Recorded as an intolerance, not an allergy. The prompt still appears (see limitations). |
 | Ava Chen | `5083545` | 2019-05-21 | Amoxicillin, childhood rash | Under 18: the allergy is highlighted but no PEN-FAST prompt appears. |
-| Robert Okafor | `5083557` | 1958-11-30 | Penicillin, marked inactive and refuted (delabeled in 2025) | Shows an allergy that has already been removed after testing (see limitations). |
+| Robert Okafor | `5083557` | 1958-11-30 | Penicillin, marked inactive and refuted (delabeled in 2025) | Allergy shows 'Removed after testing'; no PEN-FAST prompt. |
 
-All test patients carry the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system. The source bundle is `penicillin-cohort-v3-bundle.json`.
+All test patients carry the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system. The source bundle is [`test-data/penicillin-cohort-v3-bundle.json`](test-data/penicillin-cohort-v3-bundle.json).
 
 ## Requirement 1: Working app and clear purpose
 
@@ -59,7 +59,7 @@ All test patients carry the `HTEST` (test health data) security tag and an ident
 
 **What was added beyond the starter app:** the starter app signed in and showed the Patient resource. Second Look adds:
 
-- Five more FHIR searches and a patient-friendly record view, with loading, empty and error states for each card.
+- Six more FHIR searches and a patient-friendly record view, with loading, empty and error states for each card.
 - Penicillin-family allergy detection and an age check that decide when to offer the screen.
 - The PEN-FAST questionnaire, scoring, and a care-team summary.
 - A SMART Health Link that packages the record as an International Patient Summary style FHIR document, with optional PEN-FAST answers as a `QuestionnaireResponse`.
@@ -74,13 +74,14 @@ All test patients carry the `HTEST` (test health data) security tag and an ident
 | Patient | `client.patient.read()` | Name, birth date and MR-type identifier in the patient band. `birthDate` decides whether the PEN-FAST screen is offered (18 or older). |
 | AllergyIntolerance | `AllergyIntolerance?patient={id}` | Allergy card. Each allergy's code text and display are matched against penicillin-family drug names; a match shows the PEN-FAST prompt. |
 | MedicationRequest | `MedicationRequest?patient={id}&status=active` (adds `&_include=MedicationRequest:medication` for the health link) | Active medications card and health link Medications section. |
+| MedicationStatement | `MedicationStatement?patient={id}&status=active` | Active medication statements card and health link Medications section. |
 | Condition | `Condition?patient={id}&clinical-status=active` | Diagnoses card and health link Problems section. |
 | Immunization | `Immunization?patient={id}&_sort=-date&_count=100` | Immunizations card and health link section. |
 | Observation | `Observation?patient={id}&category=vital-signs&_sort=-date&_count=100` | Results card and health link Results section. |
 
 **How they relate:** every search uses the patient id from the authorized client (`client.patient.id`), so each resource references the same Patient. The app builds the health link from these responses as a FHIR `Bundle` of type `document`. Its first entry is a `Composition` (LOINC 60591-5, patient summary) with one section per resource type, each pointing to the resources it holds. When the patient opts in, a `QuestionnaireResponse` with `subject` set to the Patient is added in its own section.
 
-Code: the searches are `loadAllergies`, `loadMedications`, `loadConditions`, `loadImmunizations` and `loadResults` in `index.html`; the document is built in `buildPatientSummaryBundle`.
+Code: the searches are `loadAllergies`, `loadMedications`, `loadMedicationStatements`, `loadConditions`, `loadImmunizations` and `loadResults` in `index.html`; the document is built in `buildPatientSummaryBundle`.
 
 ## Requirement 3: SMART workflow and settings
 
@@ -91,7 +92,7 @@ The app uses [fhirclient.js 3.0.1](https://github.com/smart-on-fhir/client-js) (
 | Launch type | Standalone patient launch (`launchOptions[0] = 3` in `launch.html`) | The patient opens the app directly, not from inside an EHR. The server comes from the `iss` the app supplies. Patient context comes from the sandbox after sign-in: the selected patient's id is placed in the launch options, and the token response returns it as `patient`. |
 | FHIR server base URL (`iss`) | `sandboxIss` in `launch.html` | The SMART Health IT R4 sandbox URL, with the launch options encoded in it. fhirclient discovers the authorization and token endpoints by requesting `{iss}/.well-known/smart-configuration`, falling back to the server's CapabilityStatement. |
 | Client ID | `my_web_app` | Public identifier for the app, sent with the authorization request. A client secret is a private password for confidential server-side apps; this browser app has none because a browser cannot keep one secret. An access token is the short-lived credential the server issues after the patient approves. |
-| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/MedicationRequest.read patient/Condition.read patient/Immunization.read patient/Observation.read` | `launch/patient` asks for a patient context in a standalone launch. `openid fhirUser` returns who signed in. Each `patient/X.read` allows reading one resource type for that patient only. There are no write scopes, so the app cannot change the record. A server may grant fewer scopes than requested; each card loads independently, so a denied resource shows an error on that card while the rest of the record loads. |
+| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/MedicationRequest.read patient/MedicationStatement.read patient/Condition.read patient/Immunization.read patient/Observation.read` | `launch/patient` asks for a patient context in a standalone launch. `openid fhirUser` returns who signed in. Each `patient/X.read` allows reading one resource type for that patient only, including medication statements. There are no write scopes, so the app cannot change the record. A server may grant fewer scopes than requested; each card loads independently, so a denied resource shows an error on that card while the rest of the record loads. |
 | Redirect URI | `index.html` (resolved to the full URL above) | Where the browser returns after authorization, carrying the authorization code. It must match the URI registered with the authorization server, so codes are only delivered to the app's own address. |
 | Starting authorization | `FHIR.oauth2.authorize({...})` in `launch.html` | Discovers the server's endpoints, saves state in session storage, adds PKCE when the server supports it, and redirects the browser to the authorization server. |
 | Completing authorization | `FHIR.oauth2.ready()` in `index.html` | Reads the `code` and `state` from the returning URL, exchanges the code for an access token at the token endpoint, and returns a `client` that attaches the token to every FHIR request. |
@@ -112,8 +113,7 @@ Display limitations:
 
 - Only active medications and active conditions are shown; observations are limited to vital signs; immunizations and observations are limited to the 100 most recent.
 - Penicillin allergies are found by matching drug names in the allergy text, not by coded RxNorm or SNOMED value sets.
-- The penicillin check does not yet read `clinicalStatus`, `verificationStatus` or `type`, so a refuted allergy (Robert Okafor) or an intolerance (Linda Park) still triggers the PEN-FAST prompt.
-- The test patients' medications are stored as `MedicationStatement`, but the app searches `MedicationRequest`, so their Medications card is empty.
+- The penicillin check skips inactive, resolved and refuted allergies, but it does not yet distinguish an intolerance from an allergy, so Linda Park's GI intolerance still triggers the PEN-FAST prompt.
 - PEN-FAST was validated with clinician-taken histories in adults. Patient-reported answers can be inaccurate, so the result is for care-team review only.
 
 ## Requirement 5: Responsible development
@@ -155,6 +155,8 @@ Display limitations:
 | `launch.html` | Sign-in page, patient picker and `FHIR.oauth2.authorize()`. |
 | `index.html` | Redirect target, `FHIR.oauth2.ready()`, record view, PEN-FAST screen and SMART Health Link. |
 | `health.html` | Static hosting smoke check. |
+| `test-data/penicillin-cohort-v3-bundle.json` | FHIR transaction Bundle of the 11 synthetic test patients loaded into the sandbox. |
+| `prompts/` | Prompts I wrote to direct an AI coding assistant during development. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 
 ## References

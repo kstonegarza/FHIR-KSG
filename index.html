@@ -392,9 +392,8 @@
           loadAllergies(client, patientId)
             .then(showAllergies)
             .catch(function () { showResourceError("allergies", "We couldn't load allergies."); });
-          loadMedications(client, patientId)
-            .then(showMedications)
-            .catch(function () { showResourceError("medications", "We couldn't load medications."); });
+          loadMedicationsForCard(client, patientId)
+            .then(showMedications);
           loadConditions(client, patientId)
             .then(showConditions)
             .catch(function () { showResourceError("conditions", "We couldn't load diagnoses."); });
@@ -487,6 +486,7 @@
       return client.request("AllergyIntolerance?patient=" + encodeURIComponent(patientId), { flat: true });
     }
 
+    // Requests active MedicationRequest records and optionally included medication details for the health link.
     function loadMedications(client, patientId, includeMedicationDetails) {
       if (!patientId) {
         return Promise.reject(new Error("The signed-in patient id is missing."));
@@ -496,6 +496,36 @@
         query += "&_include=MedicationRequest:medication";
       }
       return client.request(query, { flat: true });
+    }
+
+    // Requests MedicationStatement records and lets the patient see them with MedicationRequest results.
+    function loadMedicationStatements(client, patientId) {
+      if (!patientId) {
+        return Promise.reject(new Error("The signed-in patient id is missing."));
+      }
+      return client.request("MedicationStatement?patient=" + encodeURIComponent(patientId) + "&status=active", { flat: true });
+    }
+
+    // Loads both medication searches separately, so one failed search does not hide results from the other.
+    function loadMedicationsForCard(client, patientId) {
+      return Promise.all([
+        loadMedications(client, patientId).then(function (response) {
+          return { response: response, error: "" };
+        }).catch(function () {
+          return { response: null, error: "We couldn't load MedicationRequest medications." };
+        }),
+        loadMedicationStatements(client, patientId).then(function (response) {
+          return { response: response, error: "" };
+        }).catch(function () {
+          return { response: null, error: "We couldn't load MedicationStatement medications." };
+        })
+      ]).then(function (results) {
+        return {
+          requests: results[0].response,
+          statements: results[1].response,
+          errors: [results[0].error, results[1].error].filter(function (message) { return message; })
+        };
+      });
     }
 
     function loadConditions(client, patientId) {
@@ -530,6 +560,7 @@
       });
     }
 
+    // Checks allergy statuses and displays active penicillin entries to the patient while marking removed entries.
     function showAllergies(response) {
       var allergies = getResources(response, "AllergyIntolerance");
       document.getElementById("allergies-loading").hidden = true;
@@ -537,7 +568,7 @@
       document.getElementById("include-penfast-in-link").checked = false;
       document.getElementById("include-penfast-option").hidden = true;
       document.getElementById("health-link-penfast-disclosure").hidden = true;
-      var penicillinAllergies = allergies.filter(isPenicillinFamily);
+      var penicillinAllergies = allergies.filter(isActivePenicillinAllergy);
       penicillinAllergyNames = penicillinAllergies.map(allergyName);
       var canUsePenfast = currentPatientCanUsePenfast && penicillinAllergies.length > 0;
       document.getElementById("penfast-prompt").hidden = !canUsePenfast;
@@ -555,11 +586,18 @@
         title.className = "item-title";
         title.textContent = allergyName(allergy);
         if (isPenicillinFamily(allergy)) {
-          title.className += " allergy-highlight";
-          var badge = document.createElement("span");
-          badge.className = "badge";
-          badge.textContent = "Penicillin family";
-          title.appendChild(badge);
+          if (isActivePenicillinAllergy(allergy)) {
+            title.className += " allergy-highlight";
+            var badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = "Penicillin family";
+            title.appendChild(badge);
+          } else {
+            var removedBadge = document.createElement("span");
+            removedBadge.className = "badge";
+            removedBadge.textContent = "Removed after testing";
+            title.appendChild(removedBadge);
+          }
         }
         var detail = document.createElement("p");
         detail.className = "item-detail";
@@ -919,14 +957,25 @@
       window.print();
     }
 
-    function showMedications(response) {
-      var medications = getResources(response, "MedicationRequest");
+    // Combines active MedicationRequest and MedicationStatement records and shows results or one-line search errors.
+    function showMedications(data) {
+      var medicationRequests = getResources(data.requests, "MedicationRequest");
+      var medicationStatements = getResources(data.statements, "MedicationStatement");
+      var medications = medicationRequests.concat(medicationStatements);
       document.getElementById("medications-loading").hidden = true;
       document.getElementById("medications-count").textContent = medications.length + " active";
-      if (!medications.length) {
+      var error = document.getElementById("medications-error");
+      if (data.errors.length) {
+        error.hidden = false;
+        error.textContent = data.errors.join(" ");
+      } else {
+        error.hidden = true;
+      }
+      if (!medications.length && !data.errors.length) {
         document.getElementById("no-medications").hidden = false;
         return;
       }
+      document.getElementById("no-medications").hidden = true;
       var list = document.getElementById("medications-list");
       medications.forEach(function (medication) {
         var item = document.createElement("li");
@@ -1188,6 +1237,7 @@
         });
     }
 
+    // Fetches all health-link resources, including medication requests and statements, and groups them for the document.
     function getHealthLinkData() {
       if (!currentFhirClient || !currentPatientId) {
         return Promise.reject(new Error("Please sign in again before creating a health link."));
@@ -1197,6 +1247,7 @@
         loadConditions(currentFhirClient, currentPatientId),
         loadAllergies(currentFhirClient, currentPatientId),
         loadMedications(currentFhirClient, currentPatientId, true),
+        loadMedicationStatements(currentFhirClient, currentPatientId).catch(function () { return null; }),
         loadImmunizations(currentFhirClient, currentPatientId),
         loadResults(currentFhirClient, currentPatientId)
       ]).then(function (resources) {
@@ -1206,18 +1257,20 @@
           allergies: getResources(resources[2], "AllergyIntolerance"),
           medications: getResources(resources[3], "MedicationRequest"),
           medicationResources: getResources(resources[3], "Medication"),
-          immunizations: getResources(resources[4], "Immunization"),
-          observations: getResources(resources[5], "Observation")
+          medicationStatements: getResources(resources[4], "MedicationStatement"),
+          immunizations: getResources(resources[5], "Immunization"),
+          observations: getResources(resources[6], "Observation")
         };
       });
     }
 
+    // Builds the health-link document with combined medication requests and statements for the patient to share.
     function buildPatientSummaryBundle(data) {
       var patientEntry = createDocumentEntry(data.patient);
       var resourceGroups = [
         { title: "Problems", code: "11450-4", emptyMessage: "No active diagnoses or conditions are recorded.", resources: data.conditions },
         { title: "Allergies and intolerances", code: "48765-2", emptyMessage: "No allergy or intolerance records are available.", resources: data.allergies },
-        { title: "Medications", code: "10160-0", emptyMessage: "No active medications are recorded.", resources: data.medications.concat(data.medicationResources || []) },
+        { title: "Medications", code: "10160-0", emptyMessage: "No active medications are recorded.", resources: data.medications.concat(data.medicationStatements || []).concat(data.medicationResources || []) },
         { title: "Immunizations", code: "11369-6", emptyMessage: "No immunization records are available.", resources: data.immunizations },
         { title: "Results", code: "30954-2", emptyMessage: "No vital-sign observations are recorded.", resources: data.observations }
       ];
@@ -1572,6 +1625,35 @@
       });
     }
 
+    // Checks penicillin status: active allergies trigger PEN-FAST, while inactive, resolved or refuted entries do not.
+    function isActivePenicillinAllergy(allergy) {
+      if (!isPenicillinFamily(allergy)) {
+        return false;
+      }
+      var clinicalStatus = allergy.clinicalStatus || {};
+      var clinicalCode = statusCode(clinicalStatus);
+      if (clinicalCode === "inactive" || clinicalCode === "resolved") {
+        return false;
+      }
+      var verificationStatus = allergy.verificationStatus || {};
+      var verificationCode = statusCode(verificationStatus);
+      return verificationCode !== "refuted" && verificationCode !== "entered-in-error";
+    }
+
+    // Reads a FHIR status CodeableConcept and checks its code as lower-case text.
+    function statusCode(status) {
+      if (!status) {
+        return "";
+      }
+      var codings = Array.isArray(status.coding) ? status.coding : [];
+      for (var i = 0; i < codings.length; i += 1) {
+        if (typeof codings[i].code === "string" && codings[i].code.trim()) {
+          return codings[i].code.trim().toLowerCase();
+        }
+      }
+      return typeof status.text === "string" ? status.text.trim().toLowerCase() : "";
+    }
+
     function showResourceError(section, message) {
       document.getElementById(section + "-loading").hidden = true;
       var error = document.getElementById(section + "-error");
@@ -1606,7 +1688,12 @@
       return reference.display || "Medication name not recorded";
     }
 
+    // Formats MedicationRequest or MedicationStatement directions and falls back to a clear not-recorded message.
     function medicationDetails(medication) {
+      var statementDosage = Array.isArray(medication.dosage) ? medication.dosage : [];
+      if (statementDosage.length && statementDosage[0].text && statementDosage[0].text.trim()) {
+        return statementDosage[0].text.trim();
+      }
       var instructions = Array.isArray(medication.dosageInstruction) ? medication.dosageInstruction : [];
       if (!instructions.length) {
         return "Directions not recorded";
