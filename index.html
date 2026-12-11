@@ -26,7 +26,10 @@
       border: 1px solid #d2dce6; border-radius: 7px; background: #fff; color: #24547d;
       padding: 6px 11px; font: inherit; text-decoration: none; cursor: pointer;
     }
-    .patient-card { padding: 20px 22px 17px; border-radius: 10px; background: #24547d; color: #fff; }
+    .patient-card { position: sticky; top: 0; z-index: 1; padding: 20px 22px 17px; border-radius: 10px; background: #24547d; color: #fff; }
+    .patient-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .record-jump { max-width: 55%; padding: 5px 8px; border: 1px solid #c4d6e6; border-radius: 6px; background: #24547d; color: #fff; font: inherit; }
+    .record-jump:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     .eyebrow { color: #c4d6e6; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .patient-name { margin-top: 1px; font-size: 25px; line-height: 1.2; }
     .patient-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 12px; }
@@ -104,6 +107,7 @@
       .patient-card { padding: 17px; }
       .patient-name { font-size: 22px; }
       .patient-fields { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .record-jump { max-width: 60%; }
       .card-grid { grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
       .card-wide { grid-column: auto; }
     }
@@ -140,7 +144,18 @@
 
     <section id="record" hidden>
       <section class="patient-card" aria-label="Patient details">
-        <p class="eyebrow">Patient</p>
+        <div class="patient-card-top">
+          <p class="eyebrow">Patient</p>
+          <select id="record-jump" class="record-jump" aria-label="Jump to a record section">
+            <option value="">Jump to...</option>
+            <option value="allergies-card">Allergies</option>
+            <option value="medications-card">Medications</option>
+            <option value="conditions-card">Diagnoses</option>
+            <option value="immunizations-card">Immunizations</option>
+            <option value="results-card">Results</option>
+            <option value="health-link-card">SMART Health Link</option>
+          </select>
+        </div>
         <h2 id="patient-name" class="patient-name"></h2>
         <div class="patient-fields">
           <div class="patient-field">
@@ -258,7 +273,7 @@
       </section>
 
       <div class="card-grid">
-        <section class="card" aria-labelledby="allergies-heading">
+        <section id="allergies-card" class="card" aria-labelledby="allergies-heading">
           <div class="card-heading">
             <h2 id="allergies-heading">Allergies</h2>
             <span id="allergies-count" class="count"></span>
@@ -278,7 +293,7 @@
         </section>
         </section>
 
-        <section class="card" aria-labelledby="medications-heading">
+        <section id="medications-card" class="card" aria-labelledby="medications-heading">
           <div class="card-heading">
             <h2 id="medications-heading">Medications</h2>
             <span id="medications-count" class="count"></span>
@@ -289,7 +304,7 @@
           <ul id="medications-list" class="list" hidden></ul>
         </section>
 
-        <section class="card card-wide" aria-labelledby="conditions-heading">
+        <section id="conditions-card" class="card card-wide" aria-labelledby="conditions-heading">
           <div class="card-heading">
             <h2 id="conditions-heading">Diagnoses</h2>
             <span id="conditions-count" class="count"></span>
@@ -300,7 +315,7 @@
           <ul id="conditions-list" class="list" hidden></ul>
         </section>
 
-        <section class="card" aria-labelledby="immunizations-heading">
+        <section id="immunizations-card" class="card" aria-labelledby="immunizations-heading">
           <div class="card-heading">
             <h2 id="immunizations-heading">Immunizations</h2>
             <span id="immunizations-count" class="count"></span>
@@ -311,7 +326,7 @@
           <ul id="immunizations-list" class="list" hidden></ul>
         </section>
 
-        <section class="card" aria-labelledby="results-heading">
+        <section id="results-card" class="card" aria-labelledby="results-heading">
           <div class="card-heading">
             <h2 id="results-heading">Results</h2>
             <span id="results-count" class="count"></span>
@@ -346,7 +361,7 @@
           </div>
         </section>
 
-        <section class="card card-wide" aria-labelledby="health-link-heading">
+        <section id="health-link-card" class="card card-wide" aria-labelledby="health-link-heading">
           <div class="card-heading">
             <h2 id="health-link-heading">SMART Health Link</h2>
           </div>
@@ -418,6 +433,16 @@
       event.preventDefault();
       sessionStorage.clear();
       location.href = "./";
+    });
+    document.getElementById("record-jump").addEventListener("change", function (event) {
+      var target = document.getElementById(event.target.value);
+      if (!target) {
+        return;
+      }
+      var patientCard = document.querySelector(".patient-card");
+      var top = target.getBoundingClientRect().top + window.pageYOffset - patientCard.offsetHeight - 12;
+      window.scrollTo({ top: top, behavior: "smooth" });
+      event.target.selectedIndex = 0;
     });
     document.getElementById("create-health-link").addEventListener("click", createHealthLink);
 
