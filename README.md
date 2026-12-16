@@ -29,21 +29,23 @@ A successful launch shows **My record** with the patient's name, date of birth a
 
 These synthetic patients were loaded into the SMART Health IT R4 sandbox for this app. Each one exercises a different path. The "Answer" column gives the history in the record, so you can answer the PEN-FAST questions the way that patient would.
 
-| Patient | Sandbox ID | Born | Allergy on record | Answer / what to expect |
-| --- | --- | --- | --- | --- |
-| Penny Testpatient | `5083521` | 1985-04-12 | Penicillin, hives | Standard path: the PEN-FAST prompt appears. Best first run. |
-| Grace Nakamura | `5083617` | 1979-07-15 | Dicloxacillin, itchy rash in 2021, no mucosal involvement | Last 5 years: No; everything else: No. Low score. |
-| Sofia Ramirez | `5083593` | 2001-10-04 | Piperacillin-tazobactam, hives in 2024, treated with antihistamine | Last 5 years: Yes; treatment: Yes. Score 3 of 5. |
-| Marcus Delgado | `5083533` | 1972-08-03 | Penicillin, anaphylaxis in 1998, treated with epinephrine | Breathing or swelling: Yes. Shows "Please talk with your care team." |
-| Helen Foster | `5083641` | 1949-01-26 | Amoxicillin-clavulanate, lip and tongue angioedema in 2019 | Breathing or swelling: Yes. Shows "Please talk with your care team." |
-| James Whitfield | `5083581` | 1965-06-09 | Penicillin, Stevens-Johnson syndrome after ampicillin | Blisters or peeling skin: Yes. Shows "Please talk with your care team." |
-| Daniel Brooks | `5083605` | 1960-03-22 | Nafcillin, acute interstitial nephritis in 2023 | Blood, kidneys or liver: Yes. Not scored as PEN-FAST; no risk category is given. |
-| Tyler Whitman | `5083629` | 2008-03-02 | Penicillin V, serum sickness-like reaction in 2020 | Just turned 18, so the prompt appears. |
-| Linda Park | `5083569` | 1990-02-17 | Amoxicillin, GI intolerance (nausea, diarrhea) | Recorded as an intolerance, not an allergy. The prompt still appears (see limitations). |
-| Ava Chen | `5083545` | 2019-05-21 | Amoxicillin, childhood rash | Under 18: the allergy is highlighted but no PEN-FAST prompt appears. |
-| Robert Okafor | `5083557` | 1958-11-30 | Penicillin, marked inactive and refuted (delabeled in 2025) | Allergy shows 'Removed after testing'; no PEN-FAST prompt. |
+| Patient | Born | Allergy on record | Answer / what to expect |
+| --- | --- | --- | --- |
+| Penny Testpatient | 1985-04-12 | Penicillin, hives | Standard path: the PEN-FAST prompt appears. Best first run. |
+| Grace Nakamura | 1979-07-15 | Dicloxacillin, itchy rash in 2021, no mucosal involvement | Last 5 years: No; everything else: No. Low score. |
+| Sofia Ramirez | 2001-10-04 | Piperacillin-tazobactam, hives in 2024, treated with antihistamine | Last 5 years: Yes; treatment: Yes. Score 3 of 5. |
+| Marcus Delgado | 1972-08-03 | Penicillin, anaphylaxis in 1998, treated with epinephrine | Breathing or swelling: Yes. Shows "Please talk with your care team." |
+| Helen Foster | 1949-01-26 | Amoxicillin-clavulanate, lip and tongue angioedema in 2019 | Breathing or swelling: Yes. Shows "Please talk with your care team." |
+| James Whitfield | 1965-06-09 | Penicillin, Stevens-Johnson syndrome after ampicillin | Blisters or peeling skin: Yes. Shows "Please talk with your care team." |
+| Daniel Brooks | 1960-03-22 | Nafcillin, acute interstitial nephritis in 2023 | Blood, kidneys or liver: Yes. Not scored as PEN-FAST; no risk category is given. |
+| Tyler Whitman | 2008-03-02 | Penicillin V, serum sickness-like reaction in 2020 | Just turned 18, so the prompt appears. |
+| Linda Park | 1990-02-17 | Amoxicillin, GI intolerance (nausea, diarrhea) | Recorded as an intolerance, not an allergy. The prompt still appears (see limitations). |
+| Ava Chen | 2019-05-21 | Amoxicillin, childhood rash | Under 18: the allergy is highlighted but no PEN-FAST prompt appears. |
+| Robert Okafor | 1958-11-30 | Penicillin, marked inactive and refuted (delabeled in 2025) | Allergy shows 'Removed after testing'; no PEN-FAST prompt. |
 
-All test patients are synthetic. I created them and loaded them into the public SMART Health IT R4 sandbox, where anyone can select them in the patient browser. Each carries the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system.
+**Find patients by name, not by ID.** The public sandbox periodically removes test data, and the server assigns new patient IDs each time I reload it. Search by name and confirm the birth date. If a patient doesn't appear, the sandbox may have been cleared since the last reload; I reload the patients daily, so try again the next day.
+
+All test patients are synthetic. I created them and loaded them into the public SMART Health IT R4 sandbox, where anyone can select them in the patient browser. Each carries the `HTEST` (test health data) security tag and an identifier in the `urn:btc:student-test` system. That identifier stays the same across reloads, so each upload updates existing records instead of creating duplicates.
 
 ## Requirement 1: Working app and clear purpose
 
